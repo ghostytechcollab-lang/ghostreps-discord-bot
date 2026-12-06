@@ -4,7 +4,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { isValidHttpUrl, normalizeHexColor, parseButtonEmoji } = require('../utils/validators');
 
 const DEFAULT_AGENT_TEMPLATES = {
-  kakobuy: 'https://item2.kakobuy.com/item/details?url={encodedUrl}',
+  kakobuy: 'https://item2.kakobuy.com/pages/goods-detail/goods-detail?url={encodedUrl}',
   acbuy: 'https://www.acbuy.com/product?id={id}&source={platform}',
   mulebuy: 'https://mulebuy.com/product/?id={id}&platform={platform}',
   oopbuy: 'https://www.oopbuy.com/product/2/{id}',
@@ -35,12 +35,17 @@ function buildAgentTargetUrl(agent, item, convertedAgentsMap = null) {
   if (!agent || !item) return null;
 
   const slug = String(agent.slug || '').toLowerCase().trim();
+  const rawUrl = item.canonicalUrl || item.canonical || item.rawUrl || '';
+
+  // Wymuszenie docelowego formatu item2.kakobuy.com/pages/goods-detail/goods-detail?url=... dla KakoBuy
+  if (slug === 'kakobuy' && rawUrl) {
+    return `https://item2.kakobuy.com/pages/goods-detail/goods-detail?url=${encodeURIComponent(rawUrl)}`;
+  }
+
   // 1. Jesli REPSAPI /v1/convert zwrocilo bezposredni link dla tego agenta, uzyj go w pierwszej kolejnosci
   if (convertedAgentsMap && slug && convertedAgentsMap[slug] && isValidHttpUrl(convertedAgentsMap[slug])) {
     return convertedAgentsMap[slug];
   }
-
-  const rawUrl = item.canonicalUrl || item.canonical || item.rawUrl || '';
   const platform = String(item.platform || '').toLowerCase();
   const productId = String(item.productId || item.id || '');
 
@@ -75,14 +80,14 @@ function buildRepscoreQcUrl(canonicalOrRawUrl, baseUrl = 'https://www.repscore.e
  * Buduje embed Link Convertera zgodny z ukladem ze zrzutu ekranu (bez naglowka "Wybierz agenta").
  */
 function buildLinkConverterEmbed(guildCfg, convertResult) {
-  const color = normalizeHexColor(guildCfg.converter_color || '#16A34A', '#16A34A');
-  const headerName = (guildCfg.converter_brand_name || 'QCItems · Link Converter').trim().slice(0, 256);
+  const color = normalizeHexColor(guildCfg.converter_color || '#09090B', '#09090B');
+  const headerName = (guildCfg.converter_brand_name || 'Repscore.eu · Link Converter').trim().slice(0, 256);
   const description = (
     guildCfg.converter_description || 'Otwórz produkt u wybranego agenta lub sprawdź jego zdjęcia QC.'
   )
     .trim()
     .slice(0, 4096);
-  const footerText = (guildCfg.converter_footer || 'QCItems · Linki zakupowe').trim().slice(0, 2048);
+  const footerText = (guildCfg.converter_footer || 'Repscore.eu · Linki zakupowe').trim().slice(0, 2048);
 
   const embed = new EmbedBuilder()
     .setColor(color)

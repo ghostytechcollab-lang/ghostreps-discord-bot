@@ -30,12 +30,12 @@ function renderEmbedSection(guildId, sessionId) {
     .addFields(
       {
         name: '🔄 Link Converter Header',
-        value: `\`${cfg.converter_brand_name || 'QCItems · Link Converter'}\``,
+        value: `\`${cfg.converter_brand_name || 'Repscore.eu · Link Converter'}\``,
         inline: true,
       },
       {
         name: '🔄 Link Converter Color',
-        value: `\`${cfg.converter_color || '#16A34A'}\``,
+        value: `\`${cfg.converter_color || '#09090B'}\``,
         inline: true,
       },
       {
@@ -114,10 +114,10 @@ function buildConverterEmbedModal(sessionId, cfg, qcFinderCfg) {
 
   const brandInput = new TextInputBuilder()
     .setCustomId('conv_brand')
-    .setLabel('Naglowek embedu (np. QCItems · Link Converter)')
+    .setLabel('Naglowek embedu (np. Repscore.eu · Link Converter)')
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setValue(cfg.converter_brand_name || 'QCItems · Link Converter');
+    .setValue(cfg.converter_brand_name || 'Repscore.eu · Link Converter');
 
   const descInput = new TextInputBuilder()
     .setCustomId('conv_desc')
@@ -131,14 +131,14 @@ function buildConverterEmbedModal(sessionId, cfg, qcFinderCfg) {
     .setLabel('Stopka embedu')
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setValue(cfg.converter_footer || 'QCItems · Linki zakupowe');
+    .setValue(cfg.converter_footer || 'Repscore.eu · Linki zakupowe');
 
   const colorInput = new TextInputBuilder()
     .setCustomId('conv_color')
     .setLabel('Kolor paska HEX (np. #16A34A)')
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setValue(cfg.converter_color || '#16A34A');
+    .setValue(cfg.converter_color || '#09090B');
 
   const qcLabelInput = new TextInputBuilder()
     .setCustomId('qc_btn_label')

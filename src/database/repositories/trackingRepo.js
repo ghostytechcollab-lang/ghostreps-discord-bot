@@ -17,7 +17,7 @@ function getDefaultTrackingConfig(guildId, now = Date.now()) {
     panel_title: '🗺️ × TRACKING!',
     panel_description: '',
     button_label: '📍 Sprawdź paczkę',
-    embed_color: '#38BDF8',
+    embed_color: '#09090B',
     icon_url: '',
     updated_at: now,
   };
@@ -82,7 +82,7 @@ function updateTrackingConfig(guildId, patch) {
     } else if (key === 'language') {
       val = String(val).toLowerCase() === 'en' ? 'en' : 'pl';
     } else if (key === 'embed_color') {
-      val = normalizeHexColor(val, '#38BDF8');
+      val = normalizeHexColor(val, '#09090B');
     } else if (typeof val === 'string') {
       val = val.trim().slice(0, 500);
     } else {

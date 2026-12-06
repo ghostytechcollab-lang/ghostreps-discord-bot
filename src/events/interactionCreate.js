@@ -7,6 +7,11 @@ const {
   deleteGallerySession,
   renderGalleryMessagePayload,
 } = require('../services/galleryService');
+const {
+  buildTrackingInputModal,
+  deliverTrackingResultToUser,
+  handleEstimateShippingButton,
+} = require('../services/trackingService');
 const { logger } = require('../utils/logger');
 
 async function handleGalleryInteraction(interaction) {
@@ -95,7 +100,10 @@ module.exports = {
       if (interaction.isModalSubmit()) {
         if (interaction.customId.startsWith('trk_modal_submit:')) {
           if (!interaction.inGuild() || !interaction.guildId) {
-            return interaction.reply({ content: 'Dostępne tylko na serwerze.', flags: MessageFlags.Ephemeral });
+            return interaction.reply({
+              content: 'Dostępne tylko na serwerze.',
+              flags: MessageFlags.Ephemeral,
+            });
           }
           const num = interaction.fields.getTextInputValue('tracking_number_input');
           return deliverTrackingResultToUser(interaction, num);
@@ -107,6 +115,20 @@ module.exports = {
       }
 
       if (interaction.isMessageComponent()) {
+        if (interaction.customId.startsWith('trk_open_modal:')) {
+          if (!interaction.inGuild() || !interaction.guildId) {
+            return interaction.reply({
+              content: 'Dostępne tylko na serwerze.',
+              flags: MessageFlags.Ephemeral,
+            });
+          }
+          return interaction.showModal(buildTrackingInputModal(interaction.guildId));
+        }
+
+        if (interaction.customId.startsWith('trk_estimate:')) {
+          return handleEstimateShippingButton(interaction);
+        }
+
         if (interaction.customId.startsWith('pnl_')) {
           await handlePanelComponent(interaction);
           return;

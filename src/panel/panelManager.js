@@ -871,6 +871,7 @@ async function handlePanelModal(interaction) {
   }
 
   if (action === 'pnl_modal_set_logo') {
+    const page = Number.parseInt(parts[2] || '0', 10) || 0;
     const targetKind = parts[3];
     const targetIdOrSlug = parts[4];
     const rawVal = (interaction.fields.getTextInputValue('logo_input') || '').trim();
@@ -945,10 +946,10 @@ async function handlePanelModal(interaction) {
     const qcBtnLabel = interaction.fields.getTextInputValue('qc_btn_label').trim();
 
     updateGuildConfig(guildId, {
-      converter_brand_name: convBrand || 'QCItems · Link Converter',
+      converter_brand_name: convBrand || 'Repscore.eu · Link Converter',
       converter_description: convDesc || 'Otwórz produkt u wybranego agenta lub sprawdź jego zdjęcia QC.',
-      converter_footer: convFooter || 'QCItems · Linki zakupowe',
-      converter_color: normalizeHexColor(convColor, '#16A34A'),
+      converter_footer: convFooter || 'Repscore.eu · Linki zakupowe',
+      converter_color: normalizeHexColor(convColor, '#09090B'),
     });
     updateQcFinderConfig(guildId, {
       button_label: qcBtnLabel || 'Sprawdź QC',

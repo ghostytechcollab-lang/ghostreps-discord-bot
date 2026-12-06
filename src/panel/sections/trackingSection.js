@@ -19,7 +19,7 @@ function renderTrackingSection(guildId, sessionId) {
   const isEn = trk.language === 'en';
 
   const embed = new EmbedBuilder()
-    .setColor(normalizeHexColor(trk.embed_color || '#38BDF8', '#38BDF8'))
+    .setColor(normalizeHexColor(trk.embed_color || '#09090B', '#09090B'))
     .setTitle(isEn ? 'Section G — Parcel Tracking Panel' : 'Sekcja G — Panel Parcel Tracking')
     .setDescription(
       isEn
@@ -145,10 +145,10 @@ function buildTrackingCustomizeModal(sessionId, trk) {
 
   const colorInput = new TextInputBuilder()
     .setCustomId('trk_color')
-    .setLabel('Kolor paska HEX (np. #38BDF8)')
+    .setLabel('Kolor paska HEX (np. #09090B)')
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setValue(trk.embed_color || '#38BDF8');
+    .setValue(trk.embed_color || '#09090B');
 
   modal.addComponents(
     new ActionRowBuilder().addComponents(titleInput),

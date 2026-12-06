@@ -102,7 +102,7 @@ function buildPublicTrackingPanelMessage(guildId) {
         : '📍 Sprawdź paczkę';
 
   const embed = new EmbedBuilder()
-    .setColor(normalizeHexColor(trkCfg.embed_color || '#38BDF8', '#38BDF8'))
+    .setColor(normalizeHexColor(trkCfg.embed_color || '#09090B', '#09090B'))
     .setTitle(title)
     .setDescription(description);
 
@@ -199,7 +199,7 @@ function buildTrackingResultPayload(guildId, trackingData) {
   const stageEmoji = getStageEmoji(summary.stage, summary.delivered);
   const embedColor = summary.delivered
     ? '#16A34A'
-    : normalizeHexColor(trkCfg.embed_color || '#38BDF8', '#38BDF8');
+    : normalizeHexColor(trkCfg.embed_color || '#09090B', '#09090B');
 
   const routeParts = [];
   if (summary.originCountry || summary.destinationCountry) {
