@@ -1,0 +1,129 @@
+'use strict';
+
+const { MessageFlags } = require('discord.js');
+const { handlePanelComponent, handlePanelModal } = require('../panel/panelManager');
+const {
+  getGallerySession,
+  deleteGallerySession,
+  renderGalleryMessagePayload,
+} = require('../services/galleryService');
+const { logger } = require('../utils/logger');
+
+async function handleGalleryInteraction(interaction) {
+  const parts = interaction.customId.split(':');
+  const action = parts[0];
+  const galleryId = parts[1];
+
+  const session = getGallerySession(galleryId);
+  if (!session) {
+    return interaction.reply({
+      content: 'Ta sesja galerii wygasla lub nie istnieje.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  if (session.userId !== interaction.user.id) {
+    return interaction.reply({
+      content: 'Tylko autor zapytania moze sterowac ta galeria.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  if (action === 'qc_gallery_open') {
+    const payload = renderGalleryMessagePayload(session);
+    return interaction.reply({
+      ...payload,
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  if (action === 'qc_gallery_prev') {
+    session.currentIndex = Math.max(0, session.currentIndex - 1);
+    return interaction.update(renderGalleryMessagePayload(session));
+  }
+
+  if (action === 'qc_gallery_next') {
+    session.currentIndex = Math.min(Math.max(0, session.photos.length - 1), session.currentIndex + 1);
+    return interaction.update(renderGalleryMessagePayload(session));
+  }
+
+  if (action === 'qc_gallery_fmt') {
+    session.useJpgFallback = !session.useJpgFallback;
+    return interaction.update(renderGalleryMessagePayload(session));
+  }
+
+  if (action === 'qc_gallery_close') {
+    deleteGallerySession(galleryId);
+    return interaction.update({
+      content: 'Galeria zostala zamknieta.',
+      embeds: [],
+      components: [],
+    });
+  }
+
+  if (action === 'qc_gallery_batch') {
+    const targetIdx = Number.parseInt((interaction.values && interaction.values[0]) || '0', 10);
+    if (Number.isFinite(targetIdx) && targetIdx >= 0 && targetIdx < session.photos.length) {
+      session.currentIndex = targetIdx;
+    }
+    return interaction.update(renderGalleryMessagePayload(session));
+  }
+
+  return interaction.reply({
+    content: 'Nieznana akcja galerii.',
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+module.exports = {
+  name: 'interactionCreate',
+  once: false,
+  async execute(interaction, client) {
+    try {
+      if (interaction.isChatInputCommand()) {
+        const command = client.commands.get(interaction.commandName);
+        if (!command) {
+          return interaction.reply({
+            content: 'Nieznana komenda.',
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+        await command.execute(interaction, client);
+        return;
+      }
+
+      if (interaction.isModalSubmit()) {
+        if (interaction.customId.startsWith('pnl_modal_')) {
+          await handlePanelModal(interaction);
+        }
+        return;
+      }
+
+      if (interaction.isMessageComponent()) {
+        if (interaction.customId.startsWith('pnl_')) {
+          await handlePanelComponent(interaction);
+          return;
+        }
+        if (interaction.customId.startsWith('qc_gallery_')) {
+          await handleGalleryInteraction(interaction);
+          return;
+        }
+      }
+    } catch (err) {
+      logger.error('INTERACTION', 'Blad podczas obslugi interakcji', {
+        customId: interaction.customId || null,
+        commandName: interaction.commandName || null,
+        error: err.message,
+      });
+
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction
+          .reply({
+            content: 'Wystapil blad podczas przetwarzania interakcji.',
+            flags: MessageFlags.Ephemeral,
+          })
+          .catch(() => null);
+      }
+    }
+  },
+};
