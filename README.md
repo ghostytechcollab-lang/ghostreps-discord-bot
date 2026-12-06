@@ -1,11 +1,16 @@
-# Repscore Discord Bot (v1.1)
+# Repscore.eu Discord Bot — Link Converter, QC Finder & Parcel Tracking (v1.3)
 
-Wieloserwerowy bot Discord dla **Repscore.eu** napisany w **Node.js (CommonJS)**, **discord.js v14** oraz **better-sqlite3**.
+Wieloserwerowy bot Discord dla **Repscore.eu** napisany w **Node.js (CommonJS)**, **discord.js v14** oraz **better-sqlite3** (SQLite).
 
-## Co nowego w v1.1?
-- **Przyciski agentow z automatyczna konwersja linkow (`src/linking/agentConverter.js`)**: pod kazdym embedem QC wyswietlaja sie przyciski linkowe (`ButtonStyle.Link`) prowadzace bezposrednio na strony aktywnych agentow (domyslnie wlaczone: `KakoBuy`, `CNShopper`, `OSSBuy`, `USFans`, plus wlasne agenty serwera) oraz przycisk `📸 Galeria QC`.
-- **Zarzadzanie przyciskami agentow w `/panel` -> `D. Agenci`**: kazdy agent ma wlasny przycisk przelaczania (`✅ / ⛔`), a wlasne agenty posiadaja pole **URL przycisku** (np. `https://www.usfans.com/product/{platform}/{id}` lub `https://mojagent.com/item?url={encodedUrl}`), edycje, usuwanie oraz podglad wygenerowanych linkow w **Test link**.
-- **Odswiezony wyglad embedu QC (`src/services/embedService.js`)**: czytelny uklad z ikonami sekcji (`📦 Product ...`, `📸 QC Photos`, `🗂️ Batches`, `🏷️ Provider`, `🎨 SKU`), podgladem zdjecia QC (`?w=640`) oraz przyciskami agentow w ukladzie 2xN pod embedem.
+## Najwazniejsze funkcje
+1. **Parcel Tracking (`GET /v1/tracking?num=...` z `REPSAPI.pl`)**:
+   - Dedykowana sekcja w `/panel` -> **`G. Parcel Tracking`** (osobna na kazdym serwerze).
+   - Wybor kanalu docelowego i publikacja publicznego embedu (`🗺️ × TRACKING!` + przycisk `📍 Sprawdź paczkę`), obok komendy `/tracking numer:<numer>`.
+   - Wybor miejsca wysylki wyniku: **Na DM** (wiadomosc prywatna) lub **Na tym czacie**.
+   - Wybor jezyka statusow i przyciskow: **Polski (PL)** lub **Angielski (EN)**.
+   - Embed wyniku / braku przesylki (`REPSCORE.EU × TRACKING`, stopka `© Repscore.eu`) z przyciskiem **`⏱️ Oszacuj czas dostawy`** / **`⏱️ Estimate Shipping`**, ktory po kliknieciu wyswietla okno `summary.estimated_delivery` (`from` – `to`, `based_on`, `from_stage`, `slower_than_usual`).
+2. **REPSAPI.pl Link Converter (`GET /v1/convert`) & QC Finder (`GET /v1/qc`)**:
+   - Obsluga 25+ agentow, wlasnych logo agentow i QC Findera z galerii zdjec / URL / emoji oraz przycisku `🔍 Sprawdź QC` prowadzacego na `https://www.repscore.eu/?url=...`.
 
 ## Uruchomienie
 1. `npm install`

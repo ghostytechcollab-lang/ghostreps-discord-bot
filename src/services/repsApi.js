@@ -53,6 +53,30 @@ function swapPhotoFormatToJpg(photoUrl) {
   return photoUrl.replace(/\.webp(\?|$)/i, '.jpg$1');
 }
 
+function normalizeConvertResponse(rawJson, fallbackInput = {}) {
+  const data = rawJson && typeof rawJson === 'object' ? rawJson : {};
+  const agentsMap = {};
+  if (data.agents && typeof data.agents === 'object' && !Array.isArray(data.agents)) {
+    for (const [key, val] of Object.entries(data.agents)) {
+      if (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) {
+        agentsMap[String(key).toLowerCase().trim()] = val.trim();
+      }
+    }
+  }
+
+  return {
+    platform: String(data.platform || fallbackInput.platform || 'unknown').toLowerCase(),
+    id: String(data.id || data.product_id || fallbackInput.productId || ''),
+    canonical:
+      typeof data.canonical === 'string' && data.canonical.trim()
+        ? data.canonical.trim()
+        : fallbackInput.canonicalUrl || fallbackInput.rawUrl || null,
+    agents: agentsMap,
+    source: data.source || 'repsapi.pl',
+    docs: data.docs || config.docsUrl,
+  };
+}
+
 function normalizeQcResponse(rawJson, fallbackInput = {}) {
   const data = rawJson && typeof rawJson === 'object' ? rawJson : {};
   const rawBatches = Array.isArray(data.batches) ? data.batches : [];
@@ -138,19 +162,83 @@ function normalizeQcResponse(rawJson, fallbackInput = {}) {
   };
 }
 
+function normalizeTrackingNumber(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  return raw.replace(/\s+/g, '').toUpperCase().trim();
+}
+
+function normalizeTrackingResponse(rawJson, fallbackNum = '') {
+  const data = rawJson && typeof rawJson === 'object' ? rawJson : {};
+  const trackingNumber = normalizeTrackingNumber(data.tracking_number || fallbackNum);
+  const rawSummary = data.summary && typeof data.summary === 'object' ? data.summary : null;
+  const rawUpdates = Array.isArray(data.updates) ? data.updates : [];
+
+  const updates = rawUpdates
+    .filter((u) => u && typeof u === 'object')
+    .map((u) => ({
+      date: typeof u.date === 'string' ? u.date.trim() : '',
+      hour: typeof u.hour === 'string' ? u.hour.trim() : '',
+      status: typeof u.status === 'string' ? u.status.trim() : '',
+      statusEn: typeof u.status_en === 'string' ? u.status_en.trim() : '',
+      statusOriginal: typeof u.status_original === 'string' ? u.status_original.trim() : '',
+      stage: typeof u.stage === 'string' ? u.stage.trim() : 'unknown',
+      location: typeof u.location === 'string' ? u.location.trim() : '',
+      country: typeof u.country === 'string' ? u.country.trim() : '',
+    }));
+
+  let estimatedDelivery = null;
+  if (rawSummary && rawSummary.estimated_delivery && typeof rawSummary.estimated_delivery === 'object') {
+    const ed = rawSummary.estimated_delivery;
+    estimatedDelivery = {
+      from: typeof ed.from === 'string' ? ed.from.trim() : null,
+      to: typeof ed.to === 'string' ? ed.to.trim() : null,
+      basedOn: typeof ed.based_on === 'number' && Number.isFinite(ed.based_on) ? ed.based_on : null,
+      fromStage: typeof ed.from_stage === 'string' ? ed.from_stage.trim() : null,
+      slowerThanUsual: Boolean(ed.slower_than_usual),
+    };
+  }
+
+  const summary = rawSummary
+    ? {
+        stage: typeof rawSummary.stage === 'string' ? rawSummary.stage.trim() : 'unknown',
+        status: typeof rawSummary.status === 'string' ? rawSummary.status.trim() : '',
+        statusEn: typeof rawSummary.status_en === 'string' ? rawSummary.status_en.trim() : '',
+        delivered: Boolean(rawSummary.delivered),
+        lastUpdate: typeof rawSummary.last_update === 'string' ? rawSummary.last_update.trim() : '',
+        originCountry: typeof rawSummary.origin_country === 'string' ? rawSummary.origin_country.trim() : '',
+        destinationCountry:
+          typeof rawSummary.destination_country === 'string' ? rawSummary.destination_country.trim() : '',
+        carrier: typeof rawSummary.carrier === 'string' && rawSummary.carrier.trim() ? rawSummary.carrier.trim() : null,
+        carrierTrackingNumber:
+          typeof rawSummary.carrier_tracking_number === 'string' && rawSummary.carrier_tracking_number.trim()
+            ? rawSummary.carrier_tracking_number.trim()
+            : null,
+        estimatedDelivery,
+      }
+    : null;
+
+  const count =
+    typeof data.count === 'number' && Number.isFinite(data.count) ? data.count : updates.length;
+
+  return {
+    trackingNumber,
+    count,
+    summary,
+    updates,
+    found: !data.notFound && (count > 0 || Boolean(summary && (summary.status || summary.statusEn))),
+    source: data.source || 'repsapi.pl',
+    attribution: data.attribution || 'Data provided by repsapi.pl',
+    docs: data.docs || config.docsUrl,
+  };
+}
+
 class RepsApiClient {
   constructor() {
     this.rateLimiter = new RateLimiter(config.repsApiRateLimitMax, config.repsApiRateLimitWindowMs);
   }
 
-  async fetchQcByUrl(targetUrl, contextInfo = {}) {
+  async _requestJson(endpoint, contextInfo = {}, allow404 = false) {
     validateConfig({ requireDiscord: false, requireApi: true });
-
-    if (!targetUrl || typeof targetUrl !== 'string') {
-      throw new RepsApiError('Brak docelowego URL do zapytania RepsAPI.', 400, false);
-    }
-
-    const endpoint = `${config.repsApiBaseUrl}/v1/qc?url=${encodeURIComponent(targetUrl)}`;
     const maxAttempts = config.repsApiMaxRetries + 1;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -161,6 +249,7 @@ class RepsApiClient {
 
       try {
         logger.debug('REPSAPI', `Zapytanie do RepsAPI (proba ${attempt}/${maxAttempts})`, {
+          endpointPath: endpoint.split('?')[0],
           platform: contextInfo.platform || null,
           productId: contextInfo.productId || null,
         });
@@ -170,26 +259,15 @@ class RepsApiClient {
           headers: {
             Authorization: `Bearer ${config.repsApiKey}`,
             Accept: 'application/json',
-            'User-Agent': 'RepscoreDiscordBot/1.1',
+            'User-Agent': 'RepscoreDiscordBot/1.2',
           },
           signal: controller.signal,
         });
 
         clearTimeout(timeoutId);
 
-        if (response.status === 404) {
-          return normalizeQcResponse(
-            {
-              platform: contextInfo.platform,
-              product_id: contextInfo.productId,
-              canonical: contextInfo.canonicalUrl || targetUrl,
-              batches: [],
-              listing_photos: [],
-              total_photos: 0,
-              batch_count: 0,
-            },
-            contextInfo
-          );
+        if (response.status === 404 && allow404) {
+          return { notFound: true };
         }
 
         if (!response.ok) {
@@ -223,8 +301,7 @@ class RepsApiClient {
           throw new RepsApiError(apiMsg, response.status, isRetryable);
         }
 
-        const json = await response.json();
-        return normalizeQcResponse(json, contextInfo);
+        return await response.json();
       } catch (err) {
         clearTimeout(timeoutId);
 
@@ -254,7 +331,67 @@ class RepsApiClient {
 
     throw new RepsApiError('Nie udalo sie uzyskac odpowiedzi z RepsAPI po wyczerpaniu prob.', null, false);
   }
+
+  /**
+   * REPSAPI.pl Link Converter: GET /v1/convert?url=...
+   */
+  async convertUrl(targetUrl, contextInfo = {}) {
+    if (!targetUrl || typeof targetUrl !== 'string') {
+      throw new RepsApiError('Brak docelowego URL do konwersji w RepsAPI.', 400, false);
+    }
+    const endpoint = `${config.repsApiBaseUrl}/v1/convert?url=${encodeURIComponent(targetUrl)}`;
+    const json = await this._requestJson(endpoint, contextInfo, false);
+    return normalizeConvertResponse(json, { ...contextInfo, rawUrl: targetUrl });
+  }
+
+  /**
+   * REPSAPI.pl QC Lookup: GET /v1/qc?url=...
+   */
+  async fetchQcByUrl(targetUrl, contextInfo = {}) {
+    if (!targetUrl || typeof targetUrl !== 'string') {
+      throw new RepsApiError('Brak docelowego URL do zapytania RepsAPI.', 400, false);
+    }
+
+    const endpoint = `${config.repsApiBaseUrl}/v1/qc?url=${encodeURIComponent(targetUrl)}`;
+    const json = await this._requestJson(endpoint, contextInfo, true);
+
+    if (json && json.notFound) {
+      return normalizeQcResponse(
+        {
+          platform: contextInfo.platform,
+          product_id: contextInfo.productId,
+          canonical: contextInfo.canonicalUrl || targetUrl,
+          batches: [],
+          listing_photos: [],
+          total_photos: 0,
+          batch_count: 0,
+        },
+        contextInfo
+      );
+    }
+
+    return normalizeQcResponse(json, contextInfo);
+  }
 }
+
+/**
+   * REPSAPI.pl Parcel Tracking: GET /v1/tracking?num=...
+   */
+  async fetchTrackingByNumber(rawTrackingNum) {
+    const cleanNum = normalizeTrackingNumber(rawTrackingNum);
+    if (!cleanNum || cleanNum.length < 4 || cleanNum.length > 64) {
+      throw new RepsApiError('Podaj poprawny numer przesylki (4–64 znakow).', 400, false);
+    }
+
+    const endpoint = `${config.repsApiBaseUrl}/v1/tracking?num=${encodeURIComponent(cleanNum)}`;
+    const json = await this._requestJson(endpoint, { platform: 'tracking', productId: cleanNum }, true);
+
+    if (json && json.notFound) {
+      return normalizeTrackingResponse({ tracking_number: cleanNum, count: 0, updates: [], notFound: true }, cleanNum);
+    }
+
+    return normalizeTrackingResponse(json, cleanNum);
+  }
 
 const repsApiClient = new RepsApiClient();
 
@@ -262,6 +399,9 @@ module.exports = {
   RepsApiError,
   RepsApiClient,
   repsApiClient,
+  normalizeConvertResponse,
+  normalizeTrackingNumber,
+  normalizeTrackingResponse,
   normalizeQcResponse,
   appendPhotoWidth,
   swapPhotoFormatToJpg,

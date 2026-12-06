@@ -93,6 +93,13 @@ module.exports = {
       }
 
       if (interaction.isModalSubmit()) {
+        if (interaction.customId.startsWith('trk_modal_submit:')) {
+          if (!interaction.inGuild() || !interaction.guildId) {
+            return interaction.reply({ content: 'Dostępne tylko na serwerze.', flags: MessageFlags.Ephemeral });
+          }
+          const num = interaction.fields.getTextInputValue('tracking_number_input');
+          return deliverTrackingResultToUser(interaction, num);
+        }
         if (interaction.customId.startsWith('pnl_modal_')) {
           await handlePanelModal(interaction);
         }

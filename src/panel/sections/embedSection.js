@@ -11,27 +11,45 @@ const {
   TextInputStyle,
 } = require('discord.js');
 const { getGuildConfig } = require('../../database/repositories/guildRepo');
+const { getQcFinderConfig } = require('../../database/repositories/agentRepo');
 const { normalizeHexColor } = require('../../utils/validators');
 
 function renderEmbedSection(guildId, sessionId) {
   const cfg = getGuildConfig(guildId);
+  const qcFinderCfg = getQcFinderConfig(guildId);
   const isEn = cfg.language === 'en';
 
   const embed = new EmbedBuilder()
-    .setColor(normalizeHexColor(cfg.embed_color))
-    .setTitle(isEn ? 'Section E — Embed Appearance' : 'Sekcja E — Wyglad embedow QC')
+    .setColor(normalizeHexColor(cfg.converter_color || cfg.embed_color))
+    .setTitle(isEn ? 'Section E — Embeds & QC Finder Logo' : 'Sekcja E — Wyglad Embedow i Logo QC Finder')
     .setDescription(
       isEn
-        ? 'Customize colors, author, title, footer, icon/thumbnail URLs, toggleable fields, and preview the embed.'
-        : 'Dostosuj kolor, autora, tytul, stopke, ikone/miniature, widocznosc pol oraz sprawdz podglad embedu.'
+        ? 'Customize Link Converter & QC embeds, and click "Add QC Finder Logo" to pick a photo from your gallery, URL, or emoji.'
+        : 'Dostosuj wyglad embedu Link Convertera i QC oraz kliknij **Dodaj logo QC Finder**, aby wybrac zdjecie ze swojej galerii, URL lub emoji.'
     )
     .addFields(
-      { name: isEn ? 'Color' : 'Kolor', value: `\`${cfg.embed_color}\``, inline: true },
-      { name: isEn ? 'Author' : 'Autor', value: `\`${cfg.embed_author || '-'}\``, inline: true },
-      { name: isEn ? 'Footer' : 'Stopka', value: `\`${cfg.embed_footer || '-'}\``, inline: true },
-      { name: isEn ? 'Title Template' : 'Szablon tytulu', value: `\`${cfg.embed_title}\``, inline: false },
       {
-        name: isEn ? 'Fields' : 'Pola',
+        name: '🔄 Link Converter Header',
+        value: `\`${cfg.converter_brand_name || 'QCItems · Link Converter'}\``,
+        inline: true,
+      },
+      {
+        name: '🔄 Link Converter Color',
+        value: `\`${cfg.converter_color || '#16A34A'}\``,
+        inline: true,
+      },
+      {
+        name: '🔍 Przycisk Sprawdź QC',
+        value: `${qcFinderCfg.logo_emoji || '🔍'} **${qcFinderCfg.button_label || 'Sprawdź QC'}** -> \`${qcFinderCfg.target_base_url}\``,
+        inline: false,
+      },
+      {
+        name: '📸 QC Embed Color / Title',
+        value: `\`${cfg.embed_color}\` • \`${cfg.embed_title}\``,
+        inline: false,
+      },
+      {
+        name: isEn ? 'QC Embed Fields' : 'Pola w embedzie QC',
         value: [
           `Provider: ${cfg.show_provider ? '✅' : '⛔'}`,
           `Photos: ${cfg.show_photos_count ? '✅' : '⛔'}`,
@@ -45,17 +63,28 @@ function renderEmbedSection(guildId, sessionId) {
 
   const row1 = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
-      .setCustomId(`pnl_emb_style_modal:${sessionId}`)
-      .setLabel(isEn ? 'Edit Color / Title' : 'Kolor i tytul')
+      .setCustomId(`pnl_emb_conv_modal:${sessionId}`)
+      .setLabel('🔄 Edytuj Link Converter')
       .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId(`pnl_emb_qc_logo:${sessionId}`)
+      .setLabel('🖼️ Dodaj logo QC Finder')
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId(`pnl_emb_style_modal:${sessionId}`)
+      .setLabel(isEn ? 'QC Color / Title' : 'Kolor i tytul QC')
+      .setStyle(ButtonStyle.Secondary)
+  );
+
+  const row2 = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId(`pnl_emb_meta_modal:${sessionId}`)
       .setLabel(isEn ? 'Author / Footer / URLs' : 'Autor / Stopka / URL')
-      .setStyle(ButtonStyle.Primary),
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`pnl_emb_preview:${sessionId}`)
       .setLabel(isEn ? 'Preview Embed' : 'Podglad Embed')
-      .setStyle(ButtonStyle.Success),
+      .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(`pnl_home:${sessionId}`)
       .setLabel(isEn ? 'Back' : 'Powrot')
@@ -65,7 +94,7 @@ function renderEmbedSection(guildId, sessionId) {
   const fieldMenu = new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(`pnl_emb_toggle_field:${sessionId}`)
-      .setPlaceholder(isEn ? 'Toggle embed field visibility...' : 'Przelacz widocznosc pola w embedzie...')
+      .setPlaceholder(isEn ? 'Toggle QC embed field visibility...' : 'Przelacz widocznosc pola w embedzie QC...')
       .addOptions([
         { label: `Provider (${cfg.show_provider ? 'ON' : 'OFF'})`, value: 'show_provider' },
         { label: `Photos Count (${cfg.show_photos_count ? 'ON' : 'OFF'})`, value: 'show_photos_count' },
@@ -75,7 +104,58 @@ function renderEmbedSection(guildId, sessionId) {
       ])
   );
 
-  return { embeds: [embed], components: [row1, fieldMenu] };
+  return { embeds: [embed], components: [row1, row2, fieldMenu] };
+}
+
+function buildConverterEmbedModal(sessionId, cfg, qcFinderCfg) {
+  const modal = new ModalBuilder()
+    .setCustomId(`pnl_modal_conv_emb:${sessionId}`)
+    .setTitle('Wyglad Link Convertera i Sprawdź QC');
+
+  const brandInput = new TextInputBuilder()
+    .setCustomId('conv_brand')
+    .setLabel('Naglowek embedu (np. QCItems · Link Converter)')
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setValue(cfg.converter_brand_name || 'QCItems · Link Converter');
+
+  const descInput = new TextInputBuilder()
+    .setCustomId('conv_desc')
+    .setLabel('Opis embedu')
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setValue(cfg.converter_description || 'Otwórz produkt u wybranego agenta lub sprawdź jego zdjęcia QC.');
+
+  const footerInput = new TextInputBuilder()
+    .setCustomId('conv_footer')
+    .setLabel('Stopka embedu')
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setValue(cfg.converter_footer || 'QCItems · Linki zakupowe');
+
+  const colorInput = new TextInputBuilder()
+    .setCustomId('conv_color')
+    .setLabel('Kolor paska HEX (np. #16A34A)')
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setValue(cfg.converter_color || '#16A34A');
+
+  const qcLabelInput = new TextInputBuilder()
+    .setCustomId('qc_btn_label')
+    .setLabel('Tekst przycisku QC (np. Sprawdź QC)')
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setValue((qcFinderCfg && qcFinderCfg.button_label) || 'Sprawdź QC');
+
+  modal.addComponents(
+    new ActionRowBuilder().addComponents(brandInput),
+    new ActionRowBuilder().addComponents(descInput),
+    new ActionRowBuilder().addComponents(footerInput),
+    new ActionRowBuilder().addComponents(colorInput),
+    new ActionRowBuilder().addComponents(qcLabelInput)
+  );
+
+  return modal;
 }
 
 function buildEmbedStyleModal(sessionId, cfg) {
@@ -148,6 +228,7 @@ function buildEmbedMetaModal(sessionId, cfg) {
 
 module.exports = {
   renderEmbedSection,
+  buildConverterEmbedModal,
   buildEmbedStyleModal,
   buildEmbedMetaModal,
 };

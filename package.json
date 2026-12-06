@@ -1,7 +1,7 @@
 {
   "name": "repscore-discord-bot",
-  "version": "1.1.0",
-  "description": "Multi-server Discord QC bot for Repscore.eu built with discord.js v14 and better-sqlite3",
+  "version": "1.3.0",
+  "description": "Multi-server Discord Link Converter, QC Finder & Parcel Tracking bot powered by REPSAPI.pl, discord.js v14, and better-sqlite3",
   "main": "src/index.js",
   "engines": {
     "node": ">=20.0.0"
@@ -19,6 +19,9 @@
     "discord-bot",
     "discord.js",
     "repscore",
+    "repsapi",
+    "link-converter",
+    "parcel-tracking",
     "qc",
     "sqlite"
   ],

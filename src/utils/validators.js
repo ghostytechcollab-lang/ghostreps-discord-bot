@@ -26,6 +26,45 @@ function normalizeHexColor(value, fallback = config.defaultEmbedColor) {
   return cleaned.startsWith('#') ? cleaned.toUpperCase() : `#${cleaned.toUpperCase()}`;
 }
 
+/**
+ * Waliduje emoji Discorda (<:name:id> lub <a:name:id>) lub pojedyncze emoji Unicode.
+ */
+function parseButtonEmoji(rawEmoji) {
+  if (!rawEmoji || typeof rawEmoji !== 'string') return null;
+  const trimmed = rawEmoji.trim();
+  if (!trimmed) return null;
+
+  const customMatch = trimmed.match(/^<(a?):([a-zA-Z0-9_]{2,32}):([0-9]{15,22})>$/);
+  if (customMatch) {
+    return {
+      animated: Boolean(customMatch[1]),
+      name: customMatch[2],
+      id: customMatch[3],
+      formatted: trimmed,
+    };
+  }
+
+  // Tylko samo ID emoji (17-20 cyfr)
+  if (/^[0-9]{17,20}$/.test(trimmed)) {
+    return {
+      animated: false,
+      name: 'logo',
+      id: trimmed,
+      formatted: `<:logo:${trimmed}>`,
+    };
+  }
+
+  // Proste emoji Unicode (bez tagow HTML/JS i bez dlugich ciagow tekstowych)
+  if (trimmed.length <= 16 && !/[<>\s"']/.test(trimmed)) {
+    return {
+      name: trimmed,
+      formatted: trimmed,
+    };
+  }
+
+  return null;
+}
+
 function parseDomainList(rawInput) {
   if (!rawInput || typeof rawInput !== 'string') {
     return { valid: false, domains: [], error: 'Lista domen jest pusta.' };
@@ -189,6 +228,7 @@ module.exports = {
   isValidHttpUrl,
   isValidHexColor,
   normalizeHexColor,
+  parseButtonEmoji,
   parseDomainList,
   parseParamNames,
   validateSafeRegex,

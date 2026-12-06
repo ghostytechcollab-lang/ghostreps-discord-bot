@@ -1,9 +1,11 @@
 'use strict';
 
 const { getGuildConfig } = require('../database/repositories/guildRepo');
-const { getMonitoredChannels } = require('../database/repositories/channelRepo');
+const { getMonitoredChannels, getConverterMonitoredChannels } = require('../database/repositories/channelRepo');
 const { queueService } = require('../services/queueService');
 const { processGuildMessage } = require('../services/qcService');
+const { processLinkConverterMessage } = require('../services/converterService');
+const { tryHandlePendingLogoAttachment } = require('../panel/panelManager');
 const { logger } = require('../utils/logger');
 
 module.exports = {
@@ -13,15 +15,32 @@ module.exports = {
     if (!message || message.author?.bot) return;
     if (!message.inGuild() || !message.guildId) return;
 
-    const guildId = message.guildId;
-    const guildCfg = getGuildConfig(guildId);
-    if (!guildCfg.bot_enabled || !guildCfg.auto_detect) {
+    // 1. Sprawdz, czy administrator przesyla zdjecie z galerii jako logo agenta lub QC Findera
+    const handledLogo = await tryHandlePendingLogoAttachment(message).catch((err) => {
+      logger.error('LOGO_UPLOAD', 'Blad podczas przetwarzania zalacznika logo', {
+        guildId: message.guildId,
+        error: err.message,
+      });
+      return false;
+    });
+    if (handledLogo) {
       return;
     }
 
-    const monitored = getMonitoredChannels(guildId);
-    const isMonitored = monitored.some((m) => m.channel_id === message.channel.id);
-    if (!isMonitored) {
+    const guildId = message.guildId;
+    const guildCfg = getGuildConfig(guildId);
+    if (!guildCfg.bot_enabled) {
+      return;
+    }
+
+    const qcMonitored = getMonitoredChannels(guildId);
+    const isQcChannel = guildCfg.auto_detect && qcMonitored.some((m) => m.channel_id === message.channel.id);
+
+    const convMonitored = getConverterMonitoredChannels(guildId);
+    const isConverterChannel =
+      guildCfg.converter_enabled && convMonitored.some((m) => m.channel_id === message.channel.id);
+
+    if (!isQcChannel && !isConverterChannel) {
       return;
     }
 
@@ -37,14 +56,28 @@ module.exports = {
 
     queueService.touchUserCooldown(guildId, message.author.id);
 
-    queueService
-      .enqueue(() => processGuildMessage(message, client), `msg:${guildId}:${message.id}`)
-      .catch((err) => {
-        logger.error('QUEUE', 'Nieobslugiwany blad zadania wiadomosci', {
-          guildId,
-          messageId: message.id,
-          error: err.message,
+    if (isConverterChannel) {
+      queueService
+        .enqueue(() => processLinkConverterMessage(message, client), `conv:${guildId}:${message.id}`)
+        .catch((err) => {
+          logger.error('QUEUE', 'Nieobslugiwany blad zadania Link Convertera', {
+            guildId,
+            messageId: message.id,
+            error: err.message,
+          });
         });
-      });
+    }
+
+    if (isQcChannel) {
+      queueService
+        .enqueue(() => processGuildMessage(message, client), `qc:${guildId}:${message.id}`)
+        .catch((err) => {
+          logger.error('QUEUE', 'Nieobslugiwany blad zadania QC', {
+            guildId,
+            messageId: message.id,
+            error: err.message,
+          });
+        });
+    }
   },
 };

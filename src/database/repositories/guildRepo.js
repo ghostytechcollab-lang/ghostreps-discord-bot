@@ -13,6 +13,11 @@ function getDefaultConfigValues(guildId, now = Date.now()) {
     auto_detect: 1,
     auto_send_photos: 1,
     auto_publish: 1,
+    converter_enabled: 1,
+    converter_brand_name: 'QCItems · Link Converter',
+    converter_description: 'Otwórz produkt u wybranego agenta lub sprawdź jego zdjęcia QC.',
+    converter_footer: 'QCItems · Linki zakupowe',
+    converter_color: '#16A34A',
     language: 'pl',
     duplicate_ttl_hours: config.defaultDuplicateTtlHours,
     embed_color: config.defaultEmbedColor,
@@ -37,6 +42,12 @@ function ensureGuildConfig(guildId) {
   const db = getDb();
   const existing = db.prepare('SELECT * FROM guild_configs WHERE guild_id = ?').get(guildId);
   if (existing) {
+    // Upewnij sie, ze istnieje tez rekord qc_finder_configs dla danego serwera
+    db.prepare(`
+      INSERT OR IGNORE INTO qc_finder_configs (
+        guild_id, logo_emoji, logo_emoji_id, logo_url, button_label, target_base_url, updated_at
+      ) VALUES (?, '🔍', NULL, '', 'Sprawdź QC', 'https://www.repscore.eu', ?)
+    `).run(guildId, Date.now());
     return existing;
   }
 
@@ -47,18 +58,26 @@ function ensureGuildConfig(guildId) {
     db.prepare(`
       INSERT INTO guild_configs (
         guild_id, bot_enabled, auto_detect, auto_send_photos, auto_publish,
+        converter_enabled, converter_brand_name, converter_description, converter_footer, converter_color,
         language, duplicate_ttl_hours, embed_color, embed_title, embed_author,
         embed_footer, embed_icon_url, embed_thumbnail_url,
         show_provider, show_photos_count, show_batches, show_sku, show_weight, show_preview,
         created_at, updated_at
       ) VALUES (
         @guild_id, @bot_enabled, @auto_detect, @auto_send_photos, @auto_publish,
+        @converter_enabled, @converter_brand_name, @converter_description, @converter_footer, @converter_color,
         @language, @duplicate_ttl_hours, @embed_color, @embed_title, @embed_author,
         @embed_footer, @embed_icon_url, @embed_thumbnail_url,
         @show_provider, @show_photos_count, @show_batches, @show_sku, @show_weight, @show_preview,
         @created_at, @updated_at
       )
     `).run(defaults);
+
+    db.prepare(`
+      INSERT OR IGNORE INTO qc_finder_configs (
+        guild_id, logo_emoji, logo_emoji_id, logo_url, button_label, target_base_url, updated_at
+      ) VALUES (?, '🔍', NULL, '', 'Sprawdź QC', 'https://www.repscore.eu', ?)
+    `).run(guildId, now);
 
     const insertPlatform = db.prepare(`
       INSERT OR IGNORE INTO enabled_platforms (guild_id, platform, enabled)
@@ -68,14 +87,20 @@ function ensureGuildConfig(guildId) {
       insertPlatform.run(guildId, p);
     }
 
-    const presets = db.prepare('SELECT id, default_enabled FROM agents').all();
+    const presets = db.prepare('SELECT id, slug, default_enabled FROM agents ORDER BY id ASC').all();
     const insertGuildAgent = db.prepare(`
       INSERT OR IGNORE INTO guild_agents (guild_id, agent_id, enabled)
       VALUES (?, ?, ?)
     `);
-    for (const preset of presets) {
-      insertGuildAgent.run(guildId, preset.id, preset.default_enabled ? 1 : 0);
-    }
+    const insertAgentBtn = db.prepare(`
+      INSERT OR IGNORE INTO guild_agent_buttons (guild_id, agent_slug, enabled, sort_order)
+      VALUES (?, ?, ?, ?)
+    `);
+    presets.forEach((preset, idx) => {
+      const isEnabled = preset.default_enabled ? 1 : 0;
+      insertGuildAgent.run(guildId, preset.id, isEnabled);
+      insertAgentBtn.run(guildId, preset.slug, isEnabled, idx);
+    });
   });
 
   tx();
@@ -96,6 +121,11 @@ function updateGuildConfig(guildId, patch) {
     'auto_detect',
     'auto_send_photos',
     'auto_publish',
+    'converter_enabled',
+    'converter_brand_name',
+    'converter_description',
+    'converter_footer',
+    'converter_color',
     'language',
     'duplicate_ttl_hours',
     'embed_color',
@@ -118,7 +148,7 @@ function updateGuildConfig(guildId, patch) {
   for (const key of allowedFields) {
     if (Object.prototype.hasOwnProperty.call(patch, key)) {
       let val = patch[key];
-      if (key === 'embed_color') {
+      if (key === 'embed_color' || key === 'converter_color') {
         val = normalizeHexColor(val);
       } else if (
         [
@@ -126,6 +156,7 @@ function updateGuildConfig(guildId, patch) {
           'auto_detect',
           'auto_send_photos',
           'auto_publish',
+          'converter_enabled',
           'show_provider',
           'show_photos_count',
           'show_batches',
@@ -141,7 +172,7 @@ function updateGuildConfig(guildId, patch) {
       } else if (key === 'language') {
         val = ['pl', 'en'].includes(String(val).toLowerCase()) ? String(val).toLowerCase() : 'pl';
       } else if (typeof val === 'string') {
-        val = val.trim().slice(0, 256);
+        val = val.trim().slice(0, 400);
       }
       updates.push(`${key} = @${key}`);
       params[key] = val;
@@ -173,6 +204,11 @@ function resetGuildConfig(guildId) {
         auto_detect = @auto_detect,
         auto_send_photos = @auto_send_photos,
         auto_publish = @auto_publish,
+        converter_enabled = @converter_enabled,
+        converter_brand_name = @converter_brand_name,
+        converter_description = @converter_description,
+        converter_footer = @converter_footer,
+        converter_color = @converter_color,
         language = @language,
         duplicate_ttl_hours = @duplicate_ttl_hours,
         embed_color = @embed_color,
@@ -199,14 +235,19 @@ function resetGuildConfig(guildId) {
       `).run(guildId, p);
     }
 
-    const presets = db.prepare('SELECT id, default_enabled FROM agents').all();
+    const presets = db.prepare('SELECT id, slug, default_enabled FROM agents').all();
     const updPreset = db.prepare('UPDATE guild_agents SET enabled = ? WHERE guild_id = ? AND agent_id = ?');
+    const updBtn = db.prepare('UPDATE guild_agent_buttons SET enabled = ? WHERE guild_id = ? AND agent_slug = ?');
     for (const pr of presets) {
-      updPreset.run(pr.default_enabled ? 1 : 0, guildId, pr.id);
+      const isEn = pr.default_enabled ? 1 : 0;
+      updPreset.run(isEn, guildId, pr.id);
+      updBtn.run(isEn, guildId, pr.slug);
     }
 
     db.prepare('DELETE FROM monitored_channels WHERE guild_id = ?').run(guildId);
     db.prepare('DELETE FROM output_channels WHERE guild_id = ?').run(guildId);
+    db.prepare('DELETE FROM converter_monitored_channels WHERE guild_id = ?').run(guildId);
+    db.prepare('DELETE FROM converter_output_channels WHERE guild_id = ?').run(guildId);
   });
 
   tx();
