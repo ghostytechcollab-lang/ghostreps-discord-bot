@@ -116,7 +116,6 @@ function normalizeQcResponse(rawJson, fallbackInput = {}) {
       ? data.batch_count
       : batches.length;
 
-  // Wagę zwracamy wyłącznie wtedy, gdy API ją realnie poda (nigdy nie wymyślamy)
   const weight =
     typeof data.weight === 'string' || typeof data.weight === 'number'
       ? String(data.weight).trim()
@@ -171,7 +170,7 @@ class RepsApiClient {
           headers: {
             Authorization: `Bearer ${config.repsApiKey}`,
             Accept: 'application/json',
-            'User-Agent': 'RepscoreDiscordBot/1.0',
+            'User-Agent': 'RepscoreDiscordBot/1.1',
           },
           signal: controller.signal,
         });
@@ -204,9 +203,7 @@ class RepsApiClient {
             } else if (parsedErr && typeof parsedErr.error === 'string') {
               apiMsg = `RepsAPI (${response.status}): ${parsedErr.error}`;
             }
-          } catch (_) {
-            // Ignoruj blad parsowania tresci bledu
-          }
+          } catch (_) {}
 
           if (isRetryable && attempt < maxAttempts) {
             const retryAfterHeader = response.headers.get('retry-after');

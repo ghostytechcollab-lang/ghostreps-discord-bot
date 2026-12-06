@@ -56,8 +56,8 @@ function renderChannelsSection(guildId, sessionId, guild, botUserId) {
     .setTitle(isEn ? 'Section B — Channels & Permissions' : 'Sekcja B — Kanaly i uprawnienia')
     .setDescription(
       isEn
-        ? 'Choose monitored channels (where links are detected) and output channels (where QC embeds are posted). Selecting a menu replaces the list for that role; use Clear to reset.'
-        : 'Wybierz kanaly nasluchujace (gdzie bot wykrywa linki) oraz wynikowe (gdzie trafiaja wyniki QC). Wybor w menu aktualizuje liste; przycisk Czysc usuwa liste.'
+        ? 'Choose monitored channels (where links are detected) and output channels (where QC embeds are posted).'
+        : 'Wybierz kanaly nasluchujace (gdzie bot wykrywa linki) oraz wynikowe (gdzie trafiaja wyniki QC).'
     )
     .addFields(
       { name: isEn ? 'Monitored Channels' : 'Kanaly nasluchujace', value: monitoredText.slice(0, 1024), inline: false },

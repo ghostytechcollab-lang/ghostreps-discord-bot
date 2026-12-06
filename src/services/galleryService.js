@@ -12,7 +12,7 @@ const { normalizeHexColor, isValidHttpUrl } = require('../utils/validators');
 const { appendPhotoWidth, swapPhotoFormatToJpg } = require('./repsApi');
 const { getGuildConfig } = require('../database/repositories/guildRepo');
 
-const GALLERY_TTL_MS = 15 * 60 * 1000; // 15 minut na interaktywna galerie
+const GALLERY_TTL_MS = 15 * 60 * 1000;
 const gallerySessions = new Map();
 
 const cleanupInterval = setInterval(() => {
@@ -65,13 +65,15 @@ function deleteGallerySession(galleryId) {
   gallerySessions.delete(galleryId);
 }
 
+function buildOpenGalleryButton(galleryId, isEn = false) {
+  return new ButtonBuilder()
+    .setCustomId(`qc_gallery_open:${galleryId}`)
+    .setLabel(isEn ? '📸 Full Gallery' : '📸 Galeria QC')
+    .setStyle(ButtonStyle.Secondary);
+}
+
 function buildOpenGalleryRow(galleryId, isEn = false) {
-  return new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`qc_gallery_open:${galleryId}`)
-      .setLabel(isEn ? 'Full Gallery' : 'Pelna Galeria')
-      .setStyle(ButtonStyle.Primary)
-  );
+  return new ActionRowBuilder().addComponents(buildOpenGalleryButton(galleryId, isEn));
 }
 
 function renderGalleryMessagePayload(session) {
@@ -157,7 +159,6 @@ function renderGalleryMessagePayload(session) {
       : `Galeria Repscore.eu • ${session.useJpgFallback ? 'Tryb JPG' : 'Tryb WebP'}`,
   });
 
-  // Przyciski nawigacji: Previous, Next, Format JPG/WebP, Close Gallery
   components.push(
     new ActionRowBuilder().addComponents(
       new ButtonBuilder()
@@ -181,7 +182,6 @@ function renderGalleryMessagePayload(session) {
     )
   );
 
-  // Przelacznik partii (SelectMenu) gdy jest wiecej niz 1 partia
   if (session.batches.length > 1) {
     const batchOptions = session.batches.slice(0, 25).map((b, bIdx) => {
       const firstPhotoInBatch = Array.isArray(b.photos) && b.photos.length > 0 ? b.photos[0] : null;
@@ -213,6 +213,7 @@ module.exports = {
   createGallerySession,
   getGallerySession,
   deleteGallerySession,
+  buildOpenGalleryButton,
   buildOpenGalleryRow,
   renderGalleryMessagePayload,
 };

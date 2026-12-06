@@ -95,7 +95,7 @@ function buildEmbedStyleModal(sessionId, cfg) {
     .setLabel('Tytul ({{platform}}, {{product_id}}, {{provider}})')
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
-    .setValue(cfg.embed_title || 'Repscore QC — {{platform}} ({{product_id}})');
+    .setValue(cfg.embed_title || 'Product {{product_id}}');
 
   modal.addComponents(
     new ActionRowBuilder().addComponents(colorInput),

@@ -27,9 +27,9 @@ module.exports = {
           inline: false,
         },
         {
-          name: 'Jak dziala wykrywanie?',
+          name: 'Jak dziala wykrywanie i konwersja?',
           value:
-            'Bot analizuje wiadomosci w skonfigurowanych kanalach nasluchujacych, wyodrebnia platforme oraz ID produktu (z linkow bezposrednich lub agentow) i pobiera dane QC z RepsAPI.',
+            'Bot wykrywa linki na kanalach nasluchujacych, pobiera dane QC z RepsAPI i generuje embed z przyciskami prowadzacymi bezposrednio na strony aktywnych agentow oraz do galerii QC.',
           inline: false,
         }
       )

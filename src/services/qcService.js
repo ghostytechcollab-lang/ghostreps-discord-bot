@@ -11,7 +11,8 @@ const {
   trackDuplicateSkipped,
 } = require('./statisticsService');
 const { buildQcEmbed } = require('./embedService');
-const { createGallerySession, buildOpenGalleryRow } = require('./galleryService');
+const { createGallerySession, buildOpenGalleryButton } = require('./galleryService');
+const { buildQcMessageComponents } = require('../linking/agentConverter');
 const { getGuildConfig } = require('../database/repositories/guildRepo');
 const { getEnabledPlatforms } = require('../database/repositories/platformRepo');
 const { getAllActiveAgentsForGuild } = require('../database/repositories/agentRepo');
@@ -69,7 +70,7 @@ async function resolveQcForItem(guildId, item, context = {}) {
   };
 }
 
-async function processGuildMessage(message, client) {
+async function processGuildMessage(message) {
   const guildId = message.guildId;
   if (!guildId || !message.guild) return;
 
@@ -106,7 +107,6 @@ async function processGuildMessage(message, client) {
     unresolved: parsed.unresolvedItems.length,
   });
 
-  // Informuj o nieobsługiwanych / skróconych linkach tylko jeśli wiadomość dotyczyła linków
   if (parsed.unresolvedItems.length > 0 && allowedItems.length === 0) {
     const isEn = guildCfg.language === 'en';
     const notes = parsed.unresolvedItems
@@ -129,7 +129,9 @@ async function processGuildMessage(message, client) {
 
   if (outputChannels.length > 0) {
     for (const out of outputChannels) {
-      const ch = message.guild.channels.cache.get(out.channel_id) || (await message.guild.channels.fetch(out.channel_id).catch(() => null));
+      const ch =
+        message.guild.channels.cache.get(out.channel_id) ||
+        (await message.guild.channels.fetch(out.channel_id).catch(() => null));
       if (ch && ch.isTextBased()) {
         targetChannels.push(ch);
       }
@@ -166,10 +168,22 @@ async function processGuildMessage(message, client) {
         userId: message.author.id,
         qcData,
       });
-      const components =
+
+      const galleryBtn =
         guildCfg.auto_send_photos && qcData.allPhotos && qcData.allPhotos.length > 0
-          ? [buildOpenGalleryRow(gallerySession.galleryId, guildCfg.language === 'en')]
-          : [];
+          ? buildOpenGalleryButton(gallerySession.galleryId, guildCfg.language === 'en')
+          : null;
+
+      const components = buildQcMessageComponents({
+        activeAgents,
+        qcItem: {
+          platform: qcData.platform || item.platform,
+          productId: qcData.productId || item.productId,
+          canonicalUrl: qcData.canonical || item.canonicalUrl || item.rawUrl,
+          rawUrl: item.rawUrl,
+        },
+        galleryButton: galleryBtn,
+      });
 
       let firstSentMessage = null;
       for (const targetCh of targetChannels) {
@@ -184,7 +198,12 @@ async function processGuildMessage(message, client) {
         if (!firstSentMessage && sent) {
           firstSentMessage = sent;
         }
-        if (sent && guildCfg.auto_publish && typeof sent.crosspost === 'function' && targetCh.type === 15 /* GuildAnnouncement */) {
+        if (
+          sent &&
+          guildCfg.auto_publish &&
+          typeof sent.crosspost === 'function' &&
+          targetCh.type === 15
+        ) {
           await sent.crosspost().catch(() => null);
         }
       }

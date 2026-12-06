@@ -23,9 +23,7 @@ function ensureLogDir() {
     if (!fs.existsSync(logsDir)) {
       fs.mkdirSync(logsDir, { recursive: true });
     }
-  } catch (_) {
-    // Ignoruj blad katalogu logow jesli system plikow jest tylko do odczytu
-  }
+  } catch (_) {}
 }
 
 function sanitizeMeta(meta) {
@@ -71,9 +69,7 @@ function writeLog(level, category, message, meta) {
   ensureLogDir();
   try {
     fs.appendFileSync(logFilePath, `${line}\n`, 'utf8');
-  } catch (_) {
-    // Bezpieczne obejscie problemow z zapisem pliku logu
-  }
+  } catch (_) {}
 }
 
 function setLogLevel(levelName) {

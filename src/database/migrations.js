@@ -5,27 +5,13 @@ const { logger } = require('../utils/logger');
 const BUILTIN_AGENT_PRESETS = [
   {
     slug: 'kakobuy',
-    name: 'Kakobuy',
+    name: 'KakoBuy',
     domains: ['kakobuy.com', 'www.kakobuy.com', 'm.kakobuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
-    description: 'Preset Kakobuy (parametry URL oraz sciezki item/goods/product)',
-  },
-  {
-    slug: 'usfans',
-    name: 'USFans',
-    domains: ['usfans.com', 'www.usfans.com', 'm.usfans.com'],
-    paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
-    regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
-    description: 'Preset USFans',
-  },
-  {
-    slug: 'ossbuy',
-    name: 'OSSBuy',
-    domains: ['ossbuy.com', 'www.ossbuy.com', 'm.ossbuy.com'],
-    paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
-    regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
-    description: 'Preset OSSBuy',
+    convertTemplate: 'https://www.kakobuy.com/item?url={encodedUrl}',
+    description: 'Preset KakoBuy',
+    defaultEnabled: 1,
   },
   {
     slug: 'cnshopper',
@@ -33,15 +19,29 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['cnshopper.com', 'www.cnshopper.com', 'm.cnshopper.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.cnshopper.com/item?url={encodedUrl}',
     description: 'Preset CNShopper',
+    defaultEnabled: 1,
   },
   {
-    slug: 'mulebuy',
-    name: 'Mulebuy',
-    domains: ['mulebuy.com', 'www.mulebuy.com', 'm.mulebuy.com'],
+    slug: 'ossbuy',
+    name: 'OSSBuy',
+    domains: ['ossbuy.com', 'www.ossbuy.com', 'm.ossbuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
-    description: 'Preset Mulebuy',
+    convertTemplate: 'https://www.ossbuy.com/item?url={encodedUrl}',
+    description: 'Preset OSSBuy',
+    defaultEnabled: 1,
+  },
+  {
+    slug: 'usfans',
+    name: 'USFans',
+    domains: ['usfans.com', 'www.usfans.com', 'm.usfans.com'],
+    paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
+    regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.usfans.com/product/{platform}/{id}',
+    description: 'Preset USFans',
+    defaultEnabled: 1,
   },
   {
     slug: 'hoobuy',
@@ -49,7 +49,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['hoobuy.com', 'www.hoobuy.com', 'm.hoobuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://hoobuy.com/product/{platform}/{id}',
     description: 'Preset Hoobuy',
+    defaultEnabled: 0,
   },
   {
     slug: 'sugargoo',
@@ -57,7 +59,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['sugargoo.com', 'www.sugargoo.com', 'm.sugargoo.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.sugargoo.com/#/home/productDetail?productLink={encodedUrl}',
     description: 'Preset Sugargoo',
+    defaultEnabled: 0,
   },
   {
     slug: 'pandabuy',
@@ -65,7 +69,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['pandabuy.com', 'www.pandabuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:product|item)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
-    description: 'Preset Pandabuy (archiwalne/niestandardowe linki)',
+    convertTemplate: 'https://www.pandabuy.com/product?url={encodedUrl}',
+    description: 'Preset Pandabuy',
+    defaultEnabled: 0,
   },
   {
     slug: 'lovegobuy',
@@ -73,7 +79,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['lovegobuy.com', 'www.lovegobuy.com', 'm.lovegobuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.lovegobuy.com/product?id={id}&shop_type={platform}',
     description: 'Preset LoveGoBuy',
+    defaultEnabled: 0,
   },
   {
     slug: 'acbuy',
@@ -81,7 +89,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['acbuy.com', 'www.acbuy.com', 'm.acbuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.acbuy.com/product?id={id}&source={platform}',
     description: 'Preset ACBuy',
+    defaultEnabled: 0,
   },
   {
     slug: 'superbuy',
@@ -89,7 +99,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['superbuy.com', 'www.superbuy.com', 'm.superbuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.superbuy.com/en/page/buy/?url={encodedUrl}',
     description: 'Preset Superbuy',
+    defaultEnabled: 0,
   },
   {
     slug: 'basetao',
@@ -97,7 +109,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['basetao.com', 'www.basetao.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.basetao.com/best-taobao-agent-service/products/agent/{platform}/{id}.html',
     description: 'Preset Basetao',
+    defaultEnabled: 0,
   },
   {
     slug: 'cssbuy',
@@ -105,7 +119,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['cssbuy.com', 'www.cssbuy.com', 'm.cssbuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://www.cssbuy.com/item-{platform}-{id}.html',
     description: 'Preset CSSBuy',
+    defaultEnabled: 0,
   },
   {
     slug: 'oopbuy',
@@ -113,7 +129,9 @@ const BUILTIN_AGENT_PRESETS = [
     domains: ['oopbuy.com', 'www.oopbuy.com', 'm.oopbuy.com'],
     paramNames: ['url', 'link', 'goodsUrl', 'itemUrl', 'raw_url', 'target'],
     regexPattern: '/(?:item|goods|product)/(?:(?<platform>weidian|taobao|1688)/)?(?<id>[a-zA-Z0-9_-]{4,40})',
+    convertTemplate: 'https://oopbuy.com/goods/details?url={encodedUrl}',
     description: 'Preset Oopbuy',
+    defaultEnabled: 0,
   },
 ];
 
@@ -132,9 +150,9 @@ const MIGRATIONS = [
           language TEXT NOT NULL DEFAULT 'pl',
           duplicate_ttl_hours INTEGER NOT NULL DEFAULT 24,
           embed_color TEXT NOT NULL DEFAULT '#2563EB',
-          embed_title TEXT NOT NULL DEFAULT 'Repscore QC — {{platform}} ({{product_id}})',
-          embed_author TEXT NOT NULL DEFAULT 'Repscore.eu QC',
-          embed_footer TEXT NOT NULL DEFAULT 'Repscore.eu • QC Checker',
+          embed_title TEXT NOT NULL DEFAULT 'Product {{product_id}}',
+          embed_author TEXT NOT NULL DEFAULT 'Repscore.eu',
+          embed_footer TEXT NOT NULL DEFAULT 'Repscore.eu — QC Search Engine',
           embed_icon_url TEXT NOT NULL DEFAULT '',
           embed_thumbnail_url TEXT NOT NULL DEFAULT '',
           show_provider INTEGER NOT NULL DEFAULT 1,
@@ -181,8 +199,10 @@ const MIGRATIONS = [
           domains_json TEXT NOT NULL,
           param_names_json TEXT NOT NULL,
           regex_pattern TEXT,
+          convert_template TEXT,
           description TEXT NOT NULL DEFAULT '',
           is_preset INTEGER NOT NULL DEFAULT 1,
+          default_enabled INTEGER NOT NULL DEFAULT 1,
           created_at INTEGER NOT NULL
         );
 
@@ -203,6 +223,7 @@ const MIGRATIONS = [
           domains_json TEXT NOT NULL,
           param_names_json TEXT NOT NULL,
           regex_pattern TEXT,
+          convert_template TEXT,
           enabled INTEGER NOT NULL DEFAULT 1,
           created_at INTEGER NOT NULL,
           updated_at INTEGER NOT NULL
@@ -253,8 +274,11 @@ const MIGRATIONS = [
 
       const now = Date.now();
       const insertAgent = db.prepare(`
-        INSERT OR IGNORE INTO agents (slug, name, domains_json, param_names_json, regex_pattern, description, is_preset, created_at)
-        VALUES (@slug, @name, @domains_json, @param_names_json, @regex_pattern, @description, 1, @created_at)
+        INSERT OR IGNORE INTO agents (
+          slug, name, domains_json, param_names_json, regex_pattern, convert_template, description, is_preset, default_enabled, created_at
+        ) VALUES (
+          @slug, @name, @domains_json, @param_names_json, @regex_pattern, @convert_template, @description, 1, @default_enabled, @created_at
+        )
       `);
 
       for (const preset of BUILTIN_AGENT_PRESETS) {
@@ -264,7 +288,9 @@ const MIGRATIONS = [
           domains_json: JSON.stringify(preset.domains),
           param_names_json: JSON.stringify(preset.paramNames),
           regex_pattern: preset.regexPattern || null,
+          convert_template: preset.convertTemplate || null,
           description: preset.description || '',
+          default_enabled: preset.defaultEnabled ?? 1,
           created_at: now,
         });
       }

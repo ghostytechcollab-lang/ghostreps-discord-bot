@@ -6,7 +6,6 @@ class CacheService {
   constructor(defaultTtlMs = config.cacheTtlMs) {
     this.defaultTtlMs = defaultTtlMs;
     this.qcCache = new Map();
-    // Zdjecia QC sa niezmienne po wygenerowaniu przez RepsAPI -> przechowujemy je trwale w pamieci procesu
     this.immutablePhotoSets = new Map();
   }
 

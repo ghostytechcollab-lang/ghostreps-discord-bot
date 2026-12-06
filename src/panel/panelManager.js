@@ -8,13 +8,25 @@ const {
   ButtonBuilder,
   ButtonStyle,
 } = require('discord.js');
-const { hasAdminOrManageGuild, getMissingChannelPermissions, REQUIRED_MONITOR_CHANNEL_PERMS, REQUIRED_OUTPUT_CHANNEL_PERMS } = require('../utils/permissions');
+const {
+  hasAdminOrManageGuild,
+  getMissingChannelPermissions,
+  REQUIRED_MONITOR_CHANNEL_PERMS,
+  REQUIRED_OUTPUT_CHANNEL_PERMS,
+} = require('../utils/permissions');
 const { getGuildConfig, updateGuildConfig, resetGuildConfig } = require('../database/repositories/guildRepo');
-const { getMonitoredChannels, setMonitoredChannels, getOutputChannels, setOutputChannels } = require('../database/repositories/channelRepo');
+const {
+  getMonitoredChannels,
+  setMonitoredChannels,
+  getOutputChannels,
+  setOutputChannels,
+} = require('../database/repositories/channelRepo');
 const { togglePlatform } = require('../database/repositories/platformRepo');
 const {
   togglePresetAgent,
   createCustomAgent,
+  getCustomAgentById,
+  updateCustomAgent,
   toggleCustomAgent,
   deleteCustomAgent,
   getCustomAgents,
@@ -23,12 +35,13 @@ const {
 const { addAuditLog } = require('../database/repositories/auditRepo');
 const { validateAgentInput, normalizeHexColor, isValidHttpUrl } = require('../utils/validators');
 const { parseMessageLinks } = require('../linking/urlParser');
+const { buildAgentTargetUrl } = require('../linking/agentConverter');
 const { renderGeneralSection, buildTtlModal } = require('./sections/generalSection');
 const { renderChannelsSection } = require('./sections/channelsSection');
 const { renderPlatformsSection } = require('./sections/platformsSection');
 const {
   renderAgentsSection,
-  buildAddCustomAgentModal,
+  buildCustomAgentModal,
   buildTestLinkModal,
 } = require('./sections/agentsSection');
 const { renderEmbedSection, buildEmbedStyleModal, buildEmbedMetaModal } = require('./sections/embedSection');
@@ -177,10 +190,25 @@ function authorizePanelInteraction(interaction, sessionId) {
   return { ok: true, session };
 }
 
+function extractSessionIdFromCustomId(customId) {
+  const parts = customId.split(':');
+  if (
+    customId.startsWith('pnl_agt_page:') ||
+    customId.startsWith('pnl_agt_add_modal:') ||
+    customId.startsWith('pnl_agt_test_modal:') ||
+    customId.startsWith('pnl_agt_custom_manage:') ||
+    customId.startsWith('pnl_agt_btn:') ||
+    customId.startsWith('pnl_sec:agents:')
+  ) {
+    return parts[parts.length - 2];
+  }
+  return parts[parts.length - 1];
+}
+
 async function handlePanelComponent(interaction) {
   const parts = interaction.customId.split(':');
   const action = parts[0];
-  const sessionId = parts[parts.length - 1];
+  const sessionId = extractSessionIdFromCustomId(interaction.customId);
 
   const auth = authorizePanelInteraction(interaction, sessionId);
   if (!auth.ok) {
@@ -192,7 +220,6 @@ async function handlePanelComponent(interaction) {
   const userId = interaction.user.id;
   const botUserId = interaction.client.user ? interaction.client.user.id : null;
 
-  // Nawigacja glowna i sekcje
   if (action === 'pnl_home') {
     session.confirmReset = false;
     return interaction.update(renderPanelHome(guildId, session.sessionId));
@@ -211,7 +238,7 @@ async function handlePanelComponent(interaction) {
       return interaction.update(renderPlatformsSection(guildId, session.sessionId));
     }
     if (secName === 'agents') {
-      const page = Number.parseInt(parts[2] || '0', 10) || 0;
+      const page = Number.parseInt(parts[3] || '0', 10) || 0;
       return interaction.update(renderAgentsSection(guildId, session.sessionId, page));
     }
     if (secName === 'embed') {
@@ -222,7 +249,6 @@ async function handlePanelComponent(interaction) {
     }
   }
 
-  // Sekcja A: General
   if (action === 'pnl_gen_bot') {
     const cfg = getGuildConfig(guildId);
     const next = !cfg.bot_enabled;
@@ -275,7 +301,6 @@ async function handlePanelComponent(interaction) {
     return interaction.update(renderGeneralSection(guildId, session.sessionId, false));
   }
 
-  // Sekcja B: Channels
   if (action === 'pnl_ch_monitor') {
     setMonitoredChannels(guildId, interaction.values || []);
     addAuditLog(guildId, userId, 'SET_MONITORED_CHANNELS', `count=${(interaction.values || []).length}`);
@@ -307,13 +332,17 @@ async function handlePanelComponent(interaction) {
 
     for (const m of mon) {
       const ch = interaction.guild.channels.cache.get(m.channel_id);
-      const missing = ch ? getMissingChannelPermissions(ch, botUserId, REQUIRED_MONITOR_CHANNEL_PERMS) : ['Brak kanalu'];
+      const missing = ch
+        ? getMissingChannelPermissions(ch, botUserId, REQUIRED_MONITOR_CHANNEL_PERMS)
+        : ['Brak kanalu'];
       lines.push(`Nasluch <#${m.channel_id}>: ${missing.length === 0 ? '✅ OK' : `⚠️ Brak: ${missing.join(', ')}`}`);
     }
 
     for (const o of out) {
       const ch = interaction.guild.channels.cache.get(o.channel_id);
-      const missing = ch ? getMissingChannelPermissions(ch, botUserId, REQUIRED_OUTPUT_CHANNEL_PERMS) : ['Brak kanalu'];
+      const missing = ch
+        ? getMissingChannelPermissions(ch, botUserId, REQUIRED_OUTPUT_CHANNEL_PERMS)
+        : ['Brak kanalu'];
       lines.push(`Wyniki <#${o.channel_id}>: ${missing.length === 0 ? '✅ OK' : `⚠️ Brak: ${missing.join(', ')}`}`);
     }
 
@@ -323,7 +352,6 @@ async function handlePanelComponent(interaction) {
     });
   }
 
-  // Sekcja C: Platforms
   if (action === 'pnl_plt_toggle') {
     const platformKey = parts[1];
     togglePlatform(guildId, platformKey);
@@ -331,51 +359,58 @@ async function handlePanelComponent(interaction) {
     return interaction.update(renderPlatformsSection(guildId, session.sessionId));
   }
 
-  // Sekcja D: Agents
   if (action === 'pnl_agt_page') {
-    const targetPage = Number.parseInt(parts[1] || '0', 10) || 0;
+    const targetPage = Number.parseInt(parts[2] || '0', 10) || 0;
     return interaction.update(renderAgentsSection(guildId, session.sessionId, targetPage));
   }
 
-  if (action === 'pnl_agt_toggle_sel') {
+  if (action === 'pnl_agt_btn') {
+    const kind = parts[1];
+    const numId = Number.parseInt(parts[2], 10);
+    const page = Number.parseInt(parts[4] || '0', 10) || 0;
+    if (kind === 'preset' && Number.isFinite(numId)) {
+      togglePresetAgent(guildId, numId);
+      addAuditLog(guildId, userId, 'TOGGLE_PRESET_AGENT', `agentId=${numId}`);
+    } else if (kind === 'custom' && Number.isFinite(numId)) {
+      toggleCustomAgent(guildId, numId);
+      addAuditLog(guildId, userId, 'TOGGLE_CUSTOM_AGENT', `customAgentId=${numId}`);
+    }
+    return interaction.update(renderAgentsSection(guildId, session.sessionId, page));
+  }
+
+  if (action === 'pnl_agt_custom_manage') {
     const page = Number.parseInt(parts[2] || '0', 10) || 0;
     const selected = interaction.values && interaction.values[0];
     if (selected) {
-      const [kind, rawId] = selected.split(':');
-      const numId = Number.parseInt(rawId, 10);
-      if (kind === 'preset' && Number.isFinite(numId)) {
-        togglePresetAgent(guildId, numId);
-        addAuditLog(guildId, userId, 'TOGGLE_PRESET_AGENT', `agentId=${numId}`);
-      } else if (kind === 'custom' && Number.isFinite(numId)) {
-        toggleCustomAgent(guildId, numId);
-        addAuditLog(guildId, userId, 'TOGGLE_CUSTOM_AGENT', `customAgentId=${numId}`);
+      const [op, rawId] = selected.split(':');
+      const customId = Number.parseInt(rawId, 10);
+      if (op === 'delete' && Number.isFinite(customId)) {
+        deleteCustomAgent(guildId, customId);
+        addAuditLog(guildId, userId, 'DELETE_CUSTOM_AGENT', `customAgentId=${customId}`);
+        logger.info('AGENT', 'Usunieto wlasnego agenta na serwerze', { guildId, userId, customId });
+        return interaction.update(renderAgentsSection(guildId, session.sessionId, page));
+      }
+      if (op === 'edit' && Number.isFinite(customId)) {
+        const existingAgent = getCustomAgentById(guildId, customId);
+        if (!existingAgent) {
+          return interaction.reply({ content: 'Nie znaleziono agenta do edycji.', flags: MessageFlags.Ephemeral });
+        }
+        return interaction.showModal(buildCustomAgentModal(session.sessionId, page, existingAgent));
       }
     }
     return interaction.update(renderAgentsSection(guildId, session.sessionId, page));
   }
 
-  if (action === 'pnl_agt_custom_del') {
-    const page = Number.parseInt(parts[2] || '0', 10) || 0;
-    const customId = Number.parseInt((interaction.values && interaction.values[0]) || '', 10);
-    if (Number.isFinite(customId)) {
-      deleteCustomAgent(guildId, customId);
-      addAuditLog(guildId, userId, 'DELETE_CUSTOM_AGENT', `customAgentId=${customId}`);
-      logger.info('AGENT', 'Usunieto wlasnego agenta na serwerze', { guildId, userId, customId });
-    }
-    return interaction.update(renderAgentsSection(guildId, session.sessionId, page));
-  }
-
   if (action === 'pnl_agt_add_modal') {
-    const page = Number.parseInt(parts[1] || '0', 10) || 0;
-    return interaction.showModal(buildAddCustomAgentModal(session.sessionId, page));
+    const page = Number.parseInt(parts[2] || '0', 10) || 0;
+    return interaction.showModal(buildCustomAgentModal(session.sessionId, page, null));
   }
 
   if (action === 'pnl_agt_test_modal') {
-    const page = Number.parseInt(parts[1] || '0', 10) || 0;
+    const page = Number.parseInt(parts[2] || '0', 10) || 0;
     return interaction.showModal(buildTestLinkModal(session.sessionId, page));
   }
 
-  // Sekcja E: Embed
   if (action === 'pnl_emb_style_modal') {
     const cfg = getGuildConfig(guildId);
     return interaction.showModal(buildEmbedStyleModal(session.sessionId, cfg));
@@ -405,7 +440,6 @@ async function handlePanelComponent(interaction) {
     });
   }
 
-  // Sekcja F: Stats
   if (action === 'pnl_stats_tf') {
     const tf = interaction.values && interaction.values[0];
     if (['24h', '7d', '30d', 'all'].includes(tf)) {
@@ -446,13 +480,14 @@ async function handlePanelModal(interaction) {
     return interaction.update(renderGeneralSection(guildId, session.sessionId, false));
   }
 
-  if (action === 'pnl_modal_add_agent') {
+  if (action === 'pnl_modal_add_agent' || action === 'pnl_modal_edit_agent') {
     const name = interaction.fields.getTextInputValue('agent_name');
     const domainsRaw = interaction.fields.getTextInputValue('agent_domains');
+    const convertTemplateRaw = interaction.fields.getTextInputValue('agent_convert_tpl');
     const paramsRaw = interaction.fields.getTextInputValue('agent_params');
     const regexRaw = interaction.fields.getTextInputValue('agent_regex');
 
-    const check = validateAgentInput({ name, domainsRaw, paramsRaw, regexRaw });
+    const check = validateAgentInput({ name, domainsRaw, paramsRaw, regexRaw, convertTemplateRaw });
     if (!check.valid) {
       return interaction.reply({
         content: `Blad walidacji agenta: ${check.error}`,
@@ -461,13 +496,25 @@ async function handlePanelModal(interaction) {
     }
 
     try {
-      const created = createCustomAgent(guildId, check.data);
-      addAuditLog(guildId, userId, 'CREATE_CUSTOM_AGENT', `name=${created.name}, domains=${created.domains.join(',')}`);
-      logger.info('AGENT', 'Dodano wlasnego agenta', { guildId, userId, name: created.name });
+      if (action === 'pnl_modal_add_agent') {
+        const created = createCustomAgent(guildId, check.data);
+        addAuditLog(
+          guildId,
+          userId,
+          'CREATE_CUSTOM_AGENT',
+          `name=${created.name}, domains=${created.domains.join(',')}`
+        );
+        logger.info('AGENT', 'Dodano wlasnego agenta', { guildId, userId, name: created.name });
+      } else {
+        const agentId = Number.parseInt(parts[3] || '', 10);
+        const updated = updateCustomAgent(guildId, agentId, check.data);
+        addAuditLog(guildId, userId, 'UPDATE_CUSTOM_AGENT', `id=${agentId}, name=${updated.name}`);
+        logger.info('AGENT', 'Zaktualizowano wlasnego agenta', { guildId, userId, agentId, name: updated.name });
+      }
       return interaction.update(renderAgentsSection(guildId, session.sessionId, page));
     } catch (err) {
       return interaction.reply({
-        content: `Nie udalo sie dodac agenta: ${err.message}`,
+        content: `Nie udalo sie zapisac agenta: ${err.message}`,
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -478,16 +525,29 @@ async function handlePanelModal(interaction) {
     const activeAgents = getAllActiveAgentsForGuild(guildId);
     const parsed = parseMessageLinks(sampleUrl, activeAgents);
 
-    // Test link NIGDY nie wysyla zapytan do RepsAPI
-    const lines = [`**Test linku (bez zapytania do API):**`, `Link: \`${sampleUrl.slice(0, 300)}\``];
+    const lines = [
+      `**Test linku i konwersji przyciskow (bez zapytania do API):**`,
+      `Link: \`${sampleUrl.slice(0, 260)}\``,
+    ];
 
     if (parsed.resolvedItems.length > 0) {
       for (const item of parsed.resolvedItems) {
         lines.push(
-          `✅ Rozpoznano: **${item.platform.toUpperCase()}** | ID: \`${item.productId}\` | Agent: **${
-            item.agentName || 'Brak (link bezposredni)'
+          `✅ Rozpoznano: **${item.platform.toUpperCase()}** | ID: \`${item.productId}\` | Zrodlo: **${
+            item.agentName || 'Link bezposredni'
           }**`
         );
+        const convertedPreviews = activeAgents
+          .map((ag) => {
+            const target = buildAgentTargetUrl(ag, item);
+            return target ? `• **${ag.name}**: ${target}` : null;
+          })
+          .filter(Boolean)
+          .slice(0, 6);
+
+        if (convertedPreviews.length > 0) {
+          lines.push(`**Wygenerowane linki przyciskow:**\n${convertedPreviews.join('\n')}`);
+        }
       }
     } else if (parsed.unresolvedItems.length > 0) {
       for (const u of parsed.unresolvedItems) {
@@ -510,7 +570,7 @@ async function handlePanelModal(interaction) {
     const embedTitle = interaction.fields.getTextInputValue('embed_title').trim();
     updateGuildConfig(guildId, {
       embed_color: normalizeHexColor(embedColor),
-      embed_title: embedTitle || 'Repscore QC — {{platform}} ({{product_id}})',
+      embed_title: embedTitle || 'Product {{product_id}}',
     });
     addAuditLog(guildId, userId, 'UPDATE_EMBED_STYLE', `color=${embedColor}`);
     return interaction.update(renderEmbedSection(guildId, session.sessionId));
@@ -523,10 +583,16 @@ async function handlePanelModal(interaction) {
     const embedThumbnailUrl = interaction.fields.getTextInputValue('embed_thumbnail_url').trim();
 
     if (embedIconUrl && !isValidHttpUrl(embedIconUrl)) {
-      return interaction.reply({ content: 'Niepoprawny URL ikony (musi zaczynac sie od http:// lub https://).', flags: MessageFlags.Ephemeral });
+      return interaction.reply({
+        content: 'Niepoprawny URL ikony (musi zaczynac sie od http:// lub https://).',
+        flags: MessageFlags.Ephemeral,
+      });
     }
     if (embedThumbnailUrl && !isValidHttpUrl(embedThumbnailUrl)) {
-      return interaction.reply({ content: 'Niepoprawny URL miniatury (musi zaczynac sie od http:// lub https://).', flags: MessageFlags.Ephemeral });
+      return interaction.reply({
+        content: 'Niepoprawny URL miniatury (musi zaczynac sie od http:// lub https://).',
+        flags: MessageFlags.Ephemeral,
+      });
     }
 
     updateGuildConfig(guildId, {

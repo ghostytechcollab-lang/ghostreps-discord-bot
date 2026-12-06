@@ -31,7 +31,7 @@ function parseDomainList(rawInput) {
     return { valid: false, domains: [], error: 'Lista domen jest pusta.' };
   }
   const parts = rawInput
-    .split(/[\n,;]+/)
+    .split(/[\n,;\s]+/)
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean)
     .map((item) => item.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/\.+$/, ''));
@@ -92,7 +92,6 @@ function validateSafeRegex(pattern) {
     return { valid: false, regex: null, error: 'Wzorzec regex jest zbyt dlugi (max 240 znakow).' };
   }
 
-  // Ochrona przed potencjalnym catastrophic backtracking (ReDoS): zagniezdzone kwantyfikatory
   const nestedQuantifierRisk = /(\([^()]*[+*?{][^()]*\))[+*?{]|([+*?])\s*\2|(\([^()]*\|[^()]*\))[+*?{]/;
   if (nestedQuantifierRisk.test(trimmed)) {
     return {
@@ -110,6 +109,29 @@ function validateSafeRegex(pattern) {
   }
 }
 
+function validateConvertTemplate(rawTemplate) {
+  if (!rawTemplate || typeof rawTemplate !== 'string' || !rawTemplate.trim()) {
+    return { valid: true, template: null, error: null };
+  }
+  const trimmed = rawTemplate.trim();
+  if (trimmed.length > 500) {
+    return { valid: false, template: null, error: 'Szablon linku agenta jest zbyt dlugi (max 500 znakow).' };
+  }
+  if (!/^https?:\/\//i.test(trimmed)) {
+    return { valid: false, template: null, error: 'Szablon linku agenta musi zaczynac sie od https:// lub http://.' };
+  }
+  const sampleTest = trimmed
+    .replaceAll('{encodedUrl}', encodeURIComponent('https://weidian.com/item.html?itemID=7779617259'))
+    .replaceAll('{url}', 'https://weidian.com/item.html?itemID=7779617259')
+    .replaceAll('{id}', '7779617259')
+    .replaceAll('{platform}', 'weidian');
+
+  if (!isValidHttpUrl(sampleTest)) {
+    return { valid: false, template: null, error: 'Szablon linku po podstawieniu danych nie tworzy poprawnego adresu URL.' };
+  }
+  return { valid: true, template: trimmed, error: null };
+}
+
 function runRegexSafely(regex, input, maxInputLength = 1024) {
   if (!regex || typeof input !== 'string') return null;
   const bounded = input.length > maxInputLength ? input.slice(0, maxInputLength) : input;
@@ -120,7 +142,7 @@ function runRegexSafely(regex, input, maxInputLength = 1024) {
   }
 }
 
-function validateAgentInput({ name, domainsRaw, paramsRaw, regexRaw }) {
+function validateAgentInput({ name, domainsRaw, paramsRaw, regexRaw, convertTemplateRaw }) {
   const cleanName = typeof name === 'string' ? name.trim() : '';
   if (cleanName.length < 2 || cleanName.length > 40) {
     return { valid: false, error: 'Nazwa agenta musi miec od 2 do 40 znakow.' };
@@ -144,6 +166,13 @@ function validateAgentInput({ name, domainsRaw, paramsRaw, regexRaw }) {
     return { valid: false, error: regexCheck.error };
   }
 
+  const tplCheck = validateConvertTemplate(convertTemplateRaw);
+  if (!tplCheck.valid) {
+    return { valid: false, error: tplCheck.error };
+  }
+
+  const defaultTemplate = `https://${domCheck.domains[0]}/item?url={encodedUrl}`;
+
   return {
     valid: true,
     data: {
@@ -151,6 +180,7 @@ function validateAgentInput({ name, domainsRaw, paramsRaw, regexRaw }) {
       domains: domCheck.domains,
       paramNames: paramCheck.params,
       regexPattern: regexRaw && regexRaw.trim() ? regexRaw.trim() : null,
+      convertTemplate: tplCheck.template || defaultTemplate,
     },
   };
 }
@@ -162,6 +192,7 @@ module.exports = {
   parseDomainList,
   parseParamNames,
   validateSafeRegex,
+  validateConvertTemplate,
   runRegexSafely,
   validateAgentInput,
 };

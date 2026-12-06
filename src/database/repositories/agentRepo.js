@@ -18,14 +18,13 @@ function getGuildPresetAgents(guildId) {
   ensureGuildConfig(guildId);
   const db = getDb();
 
-  // Upewnij sie, ze kazdy preset ma wpis w guild_agents dla tego guild_id
   const presets = db.prepare('SELECT * FROM agents ORDER BY id ASC').all();
   const insertMissing = db.prepare(`
     INSERT OR IGNORE INTO guild_agents (guild_id, agent_id, enabled)
-    VALUES (?, ?, 1)
+    VALUES (?, ?, ?)
   `);
   for (const preset of presets) {
-    insertMissing.run(guildId, preset.id);
+    insertMissing.run(guildId, preset.id, preset.default_enabled ? 1 : 0);
   }
 
   const rows = db
@@ -37,6 +36,7 @@ function getGuildPresetAgents(guildId) {
         a.domains_json,
         a.param_names_json,
         a.regex_pattern,
+        a.convert_template,
         a.description,
         ga.enabled
       FROM agents a
@@ -53,6 +53,7 @@ function getGuildPresetAgents(guildId) {
     domains: safeParseJsonArray(r.domains_json, []),
     paramNames: safeParseJsonArray(r.param_names_json, ['url', 'link', 'goodsUrl']),
     regexPattern: r.regex_pattern || null,
+    convertTemplate: r.convert_template || null,
     description: r.description || '',
     enabled: Boolean(r.enabled),
     isCustom: false,
@@ -90,6 +91,7 @@ function getCustomAgents(guildId) {
     domains: safeParseJsonArray(r.domains_json, []),
     paramNames: safeParseJsonArray(r.param_names_json, ['url', 'link', 'goodsUrl']),
     regexPattern: r.regex_pattern || null,
+    convertTemplate: r.convert_template || null,
     enabled: Boolean(r.enabled),
     isCustom: true,
     createdAt: r.created_at,
@@ -112,8 +114,8 @@ function createCustomAgent(guildId, data) {
   const info = db
     .prepare(`
       INSERT INTO custom_agents (
-        guild_id, name, domains_json, param_names_json, regex_pattern, enabled, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+        guild_id, name, domains_json, param_names_json, regex_pattern, convert_template, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
     `)
     .run(
       guildId,
@@ -121,6 +123,7 @@ function createCustomAgent(guildId, data) {
       JSON.stringify(data.domains),
       JSON.stringify(data.paramNames),
       data.regexPattern || null,
+      data.convertTemplate || null,
       now,
       now
     );
@@ -141,6 +144,7 @@ function getCustomAgentById(guildId, agentId) {
     domains: safeParseJsonArray(r.domains_json, []),
     paramNames: safeParseJsonArray(r.param_names_json, ['url', 'link', 'goodsUrl']),
     regexPattern: r.regex_pattern || null,
+    convertTemplate: r.convert_template || null,
     enabled: Boolean(r.enabled),
     isCustom: true,
     createdAt: r.created_at,
@@ -159,13 +163,14 @@ function updateCustomAgent(guildId, agentId, data) {
   const now = Date.now();
   db.prepare(`
     UPDATE custom_agents
-    SET name = ?, domains_json = ?, param_names_json = ?, regex_pattern = ?, updated_at = ?
+    SET name = ?, domains_json = ?, param_names_json = ?, regex_pattern = ?, convert_template = ?, updated_at = ?
     WHERE guild_id = ? AND id = ?
   `).run(
     data.name,
     JSON.stringify(data.domains),
     JSON.stringify(data.paramNames),
     data.regexPattern || null,
+    data.convertTemplate || null,
     now,
     guildId,
     agentId
@@ -204,6 +209,12 @@ function getAllActiveAgentsForGuild(guildId) {
   return [...presets, ...customs];
 }
 
+function getAllConfiguredAgentsForGuild(guildId) {
+  const presets = getGuildPresetAgents(guildId);
+  const customs = getCustomAgents(guildId);
+  return [...presets, ...customs];
+}
+
 module.exports = {
   getGuildPresetAgents,
   togglePresetAgent,
@@ -214,4 +225,5 @@ module.exports = {
   toggleCustomAgent,
   deleteCustomAgent,
   getAllActiveAgentsForGuild,
+  getAllConfiguredAgentsForGuild,
 };

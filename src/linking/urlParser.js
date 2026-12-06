@@ -7,10 +7,8 @@ const URL_REGEX = /<?(https?:\/\/[^\s<>]+)>?/gi;
 
 function cleanTrailingPunctuation(raw) {
   let str = String(raw || '').trim();
-  // Usuwaj typowe znaki interpunkcyjne na koncu linku w wiadomosciach Discord
   while (str.length > 0 && /[.,!?;:)\]]$/.test(str)) {
     const last = str[str.length - 1];
-    // Jesli w URL sa nawiasy otwierajace, zostaw domykajacy
     if (last === ')' && str.includes('(')) {
       break;
     }

@@ -11,7 +11,6 @@ class QueueService {
     this.queue = [];
     this.userCooldowns = new Map();
 
-    // Okresowe czyszczenie wygaslych cooldownow uzytkownikow
     const cleanupTimer = setInterval(() => {
       const now = Date.now();
       for (const [uid, expiry] of this.userCooldowns.entries()) {

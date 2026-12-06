@@ -16,9 +16,9 @@ function getDefaultConfigValues(guildId, now = Date.now()) {
     language: 'pl',
     duplicate_ttl_hours: config.defaultDuplicateTtlHours,
     embed_color: config.defaultEmbedColor,
-    embed_title: 'Repscore QC — {{platform}} ({{product_id}})',
-    embed_author: 'Repscore.eu QC',
-    embed_footer: 'Repscore.eu • QC Checker',
+    embed_title: 'Product {{product_id}}',
+    embed_author: 'Repscore.eu',
+    embed_footer: 'Repscore.eu — QC Search Engine',
     embed_icon_url: '',
     embed_thumbnail_url: '',
     show_provider: 1,
@@ -68,13 +68,13 @@ function ensureGuildConfig(guildId) {
       insertPlatform.run(guildId, p);
     }
 
-    const presets = db.prepare('SELECT id FROM agents').all();
+    const presets = db.prepare('SELECT id, default_enabled FROM agents').all();
     const insertGuildAgent = db.prepare(`
       INSERT OR IGNORE INTO guild_agents (guild_id, agent_id, enabled)
-      VALUES (?, ?, 1)
+      VALUES (?, ?, ?)
     `);
     for (const preset of presets) {
-      insertGuildAgent.run(guildId, preset.id);
+      insertGuildAgent.run(guildId, preset.id, preset.default_enabled ? 1 : 0);
     }
   });
 
@@ -199,7 +199,12 @@ function resetGuildConfig(guildId) {
       `).run(guildId, p);
     }
 
-    db.prepare('UPDATE guild_agents SET enabled = 1 WHERE guild_id = ?').run(guildId);
+    const presets = db.prepare('SELECT id, default_enabled FROM agents').all();
+    const updPreset = db.prepare('UPDATE guild_agents SET enabled = ? WHERE guild_id = ? AND agent_id = ?');
+    for (const pr of presets) {
+      updPreset.run(pr.default_enabled ? 1 : 0, guildId, pr.id);
+    }
+
     db.prepare('DELETE FROM monitored_channels WHERE guild_id = ?').run(guildId);
     db.prepare('DELETE FROM output_channels WHERE guild_id = ?').run(guildId);
   });

@@ -106,7 +106,6 @@ function extractDirectPlatformInfo(rawUrl) {
   const pathname = parsed.pathname || '';
   const searchParams = parsed.searchParams;
 
-  // Weidian
   if (PLATFORMS.weidian.hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
     const fromQuery =
       searchParams.get('itemID') ||
@@ -127,7 +126,6 @@ function extractDirectPlatformInfo(rawUrl) {
     }
   }
 
-  // Taobao / Tmall
   if (PLATFORMS.taobao.hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
     const fromQuery = searchParams.get('id') || searchParams.get('itemId') || searchParams.get('item_id');
     const fromPath =
@@ -145,7 +143,6 @@ function extractDirectPlatformInfo(rawUrl) {
     }
   }
 
-  // 1688
   if (PLATFORMS['1688'].hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
     const fromPath =
       pathname.match(/\/offer\/([0-9]{5,25})\.html/i)?.[1] ||
