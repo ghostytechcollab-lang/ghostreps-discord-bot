@@ -12,6 +12,8 @@ Wieloserwerowy bot Discord dla **Repscore.eu** napisany w **Node.js (CommonJS)**
 2. **REPSAPI.pl Link Converter (`GET /v1/convert`) & QC Finder (`GET /v1/qc`)**:
    - Obsluga 25+ agentow, wlasnych logo agentow i QC Findera z galerii zdjec / URL / emoji oraz przycisku `🔍 Sprawdź QC` prowadzacego na `https://www.repscore.eu/?url=...`.
 
+3. **QC Finder: 4 zdjecia podgladowe** (siatka w embedzie; kazde zdjecie mozna kliknac i powiekszyc, z przewijaniem miedzy nimi). Wlaczane/wylaczane przelacznikiem `show_preview` w `/panel` -> Wyglad embedow.
+
 ## Uruchomienie
 1. `npm install`
 2. `cp .env.example .env` i uzupelnij `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `REPSAPI_KEY`

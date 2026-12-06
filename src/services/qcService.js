@@ -10,7 +10,7 @@ const {
   trackApiError,
   trackDuplicateSkipped,
 } = require('./statisticsService');
-const { buildQcEmbed } = require('./embedService');
+const { buildQcEmbeds } = require('./embedService');
 const { createGallerySession, buildOpenGalleryButton } = require('./galleryService');
 const { buildQcMessageComponents } = require('../linking/agentConverter');
 const { getGuildConfig } = require('../database/repositories/guildRepo');
@@ -162,7 +162,7 @@ async function processGuildMessage(message) {
       }
 
       const qcData = outcome.qcData;
-      const embed = buildQcEmbed(guildId, qcData, { agentName: item.agentName });
+      const embeds = buildQcEmbeds(guildId, qcData, { agentName: item.agentName });
       const gallerySession = createGallerySession({
         guildId,
         userId: message.author.id,
@@ -187,7 +187,7 @@ async function processGuildMessage(message) {
 
       let firstSentMessage = null;
       for (const targetCh of targetChannels) {
-        const sent = await targetCh.send({ embeds: [embed], components }).catch((err) => {
+        const sent = await targetCh.send({ embeds, components }).catch((err) => {
           logger.error('DISCORD', 'Blad wysylania wyniku QC na kanal', {
             guildId,
             channelId: targetCh.id,

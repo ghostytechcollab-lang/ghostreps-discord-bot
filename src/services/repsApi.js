@@ -372,9 +372,8 @@ class RepsApiClient {
 
     return normalizeQcResponse(json, contextInfo);
   }
-}
 
-/**
+  /**
    * REPSAPI.pl Parcel Tracking: GET /v1/tracking?num=...
    */
   async fetchTrackingByNumber(rawTrackingNum) {
@@ -392,6 +391,7 @@ class RepsApiClient {
 
     return normalizeTrackingResponse(json, cleanNum);
   }
+}
 
 const repsApiClient = new RepsApiClient();
 
