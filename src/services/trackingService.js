@@ -18,6 +18,48 @@ const { trackLinkDetected, trackApiError } = require('./statisticsService');
 const { normalizeHexColor, isValidHttpUrl } = require('../utils/validators');
 const { logger } = require('../utils/logger');
 
+
+const { getDb } = require('../database/db');
+
+const activeTrackingRequests = new Map();
+
+function recordTrackingHistory(guildId, userId, trackingData) {
+  try {
+    if (!guildId || !trackingData) return;
+    const db = getDb();
+    const num = String(trackingData.trackingNumber || '').trim();
+    if (!num) return;
+    const found = trackingData.found ? 1 : 0;
+    const stage = (trackingData.summary && trackingData.summary.stage) || null;
+    const statusText =
+      (trackingData.summary && (trackingData.summary.statusEn || trackingData.summary.status)) || null;
+    db.prepare(`
+      INSERT INTO tracking_history (guild_id, user_id, tracking_number, found, stage, status_text, checked_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(guildId, String(userId || 'unknown'), num, found, stage, statusText, Date.now());
+  } catch (err) {
+    logger.warn('TRACKING', 'Failed to persist tracking_history record', { error: err.message });
+  }
+}
+
+function acquireTrackingLock(userId, rawNum) {
+  const clean = normalizeTrackingNumber(rawNum) || 'UNKNOWN';
+  const key = `${userId || 'anon'}:${clean}`;
+  const now = Date.now();
+  const existing = activeTrackingRequests.get(key);
+  if (existing && now - existing < 4000) {
+    return false;
+  }
+  activeTrackingRequests.set(key, now);
+  setTimeout(() => {
+    const ts = activeTrackingRequests.get(key);
+    if (ts && Date.now() - ts >= 3900) {
+      activeTrackingRequests.delete(key);
+    }
+  }, 4100).unref?.();
+  return true;
+}
+
 const STAGE_LABELS = {
   pl: {
     info_received: 'Utworzono etykietę / dane przesyłki',
@@ -362,11 +404,21 @@ async function deliverTrackingResultToUser(interaction, rawTrackingNum) {
     });
   }
 
+  if (!acquireTrackingLock(interaction.user?.id, rawTrackingNum)) {
+    return interaction.reply({
+      content: isEn
+        ? '⏳ Please wait a moment — your tracking request is already being processed.'
+        : '⏳ Poczekaj chwilę — Twoje zapytanie o przesyłkę jest już przetwarzane.',
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   let trackingData;
   try {
     trackingData = await lookupTracking(rawTrackingNum, false);
+    recordTrackingHistory(guildId, interaction.user?.id, trackingData);
     trackLinkDetected(guildId, 'tracking', 'ParcelTracking');
   } catch (err) {
     trackApiError(guildId, 'tracking', 'ParcelTracking');

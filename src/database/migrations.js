@@ -490,6 +490,89 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    version: 2,
+    name: 'verification_welcome_moderation_embed_tracking_history',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS tracking_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          guild_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          tracking_number TEXT NOT NULL,
+          found INTEGER NOT NULL DEFAULT 0,
+          stage TEXT,
+          status_text TEXT,
+          checked_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_tracking_history_guild_time ON tracking_history(guild_id, checked_at);
+        CREATE INDEX IF NOT EXISTS idx_tracking_history_num ON tracking_history(tracking_number);
+
+        CREATE TABLE IF NOT EXISTS verify_configs (
+          guild_id TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          channel_id TEXT NOT NULL DEFAULT '',
+          message_id TEXT NOT NULL DEFAULT '',
+          role_id TEXT NOT NULL DEFAULT '',
+          embed_title TEXT NOT NULL DEFAULT 'Verification Required',
+          embed_description TEXT NOT NULL DEFAULT 'Click the button below and solve a simple math challenge to get verified.',
+          button_label TEXT NOT NULL DEFAULT 'Verify',
+          embed_color TEXT NOT NULL DEFAULT '#09090B',
+          updated_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS verification_records (
+          guild_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          role_id TEXT,
+          verified_at INTEGER NOT NULL,
+          PRIMARY KEY (guild_id, user_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_verification_records_guild ON verification_records(guild_id);
+
+        CREATE TABLE IF NOT EXISTS welcome_configs (
+          guild_id TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL DEFAULT 0,
+          channel_id TEXT NOT NULL DEFAULT '',
+          thumbnail_url TEXT NOT NULL DEFAULT '',
+          welcome_message TEXT NOT NULL DEFAULT 'Welcome to {server}! Feel free to explore our channels and stay awhile.',
+          embed_color TEXT NOT NULL DEFAULT '#09090B',
+          updated_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS moderation_warnings (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          guild_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          moderator_id TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_mod_warnings_guild_user ON moderation_warnings(guild_id, user_id);
+
+        CREATE TABLE IF NOT EXISTS moderation_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          guild_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          moderator_id TEXT NOT NULL,
+          action TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          duration_ms INTEGER,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_mod_history_guild_time ON moderation_history(guild_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_mod_history_guild_user ON moderation_history(guild_id, user_id);
+
+        CREATE TABLE IF NOT EXISTS feature_configs (
+          guild_id TEXT PRIMARY KEY,
+          mod_log_channel_id TEXT NOT NULL DEFAULT '',
+          branding_enabled INTEGER NOT NULL DEFAULT 1,
+          branding_remove_overlays INTEGER NOT NULL DEFAULT 1,
+          updated_at INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 function runMigrations(db) {

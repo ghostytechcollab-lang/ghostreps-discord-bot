@@ -12,6 +12,8 @@ const {
   deliverTrackingResultToUser,
   handleEstimateShippingButton,
 } = require('../services/trackingService');
+const verifyPanelCmd = require('../commands/verify_panel');
+const embedBuilderCmd = require('../commands/embed');
 const { logger } = require('../utils/logger');
 
 async function handleGalleryInteraction(interaction) {
@@ -110,6 +112,15 @@ module.exports = {
         }
         if (interaction.customId.startsWith('pnl_modal_')) {
           await handlePanelModal(interaction);
+          return;
+        }
+        if (interaction.customId.startsWith('vrf_modal:')) {
+          await verifyPanelCmd.handleModal(interaction);
+          return;
+        }
+        if (interaction.customId.startsWith('emb_m_')) {
+          await embedBuilderCmd.handleModal(interaction);
+          return;
         }
         return;
       }
@@ -135,6 +146,14 @@ module.exports = {
         }
         if (interaction.customId.startsWith('qc_gallery_')) {
           await handleGalleryInteraction(interaction);
+          return;
+        }
+        if (interaction.customId.startsWith('vrf_open:')) {
+          await verifyPanelCmd.handleButton(interaction);
+          return;
+        }
+        if (interaction.customId.startsWith('emb_b_')) {
+          await embedBuilderCmd.handleComponent(interaction);
           return;
         }
       }

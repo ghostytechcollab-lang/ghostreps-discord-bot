@@ -351,10 +351,7 @@ async function openPanelCommand(interaction) {
   const session = createPanelSession(interaction.guildId, interaction.user.id);
   const payload = renderPanelHome(interaction.guildId, session.sessionId);
 
-  return interaction.reply({
-    ...payload,
-    flags: MessageFlags.Ephemeral,
-  });
+  return interaction.reply(payload);
 }
 
 function authorizePanelInteraction(interaction, sessionId) {
