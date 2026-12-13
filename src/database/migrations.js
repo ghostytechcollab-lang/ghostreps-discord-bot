@@ -523,8 +523,7 @@ const MIGRATIONS = [
       `);
     },
   },
-
-  ,{
+  {
     version: 3,
     name: 'moderation_verification_welcome_embed',
     up: (db) => db.exec(`

@@ -103,6 +103,12 @@ async function main() {
 }
 
 main().catch((err) => {
-  logger.error('BOOT', 'Blad krytyczny podczas startu bota', { error: err.message });
+  logger.error('BOOT', 'Blad krytyczny podczas startu bota', {
+    error: err.message,
+    stack: err.stack,
+    name: err.name,
+  });
+
+  console.error('BOOT STACK TRACE:', err);
   process.exit(1);
 });
