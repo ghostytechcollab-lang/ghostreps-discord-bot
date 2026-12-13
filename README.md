@@ -19,3 +19,32 @@ Wieloserwerowy bot Discord dla **Repscore.eu** napisany w **Node.js (CommonJS)**
 2. `cp .env.example .env` i uzupelnij `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `REPSAPI_KEY`
 3. `npm run deploy`
 4. `npm start`
+
+
+## QC Photo Branding (Repscore.eu)
+
+- Komenda `/qc_branding` przyjmuje zdjęcie jako załącznik Discord (JPG/JPEG, PNG lub WEBP), generuje podgląd i udostępnia zatwierdzenie.
+- Nakładka panelu jest wycięta z dostarczonego wzoru referencyjnego; położenie, skala i włączenie są zapisywane per serwer w SQLite.
+- Oryginalny plik wejściowy nie jest nadpisywany. Oznaczenia źródła/autorstwa pozostają na zdjęciu; moduł dodaje własną nakładkę, a nie usuwa cudzych znaków wodnych.
+- Panel konfiguracyjny `/panel` oraz `/qc_branding` są dostępne wyłącznie dla ról o ID skonfigurowanych w `src/utils/permissions.js`. `/tracking`, Link Converter i QC Finder pozostają dostępne dla wszystkich ról.
+
+## Testy i ograniczenia
+
+Uruchom `npm test` oraz `node --check` dla plików w `src`. Testy QC sprawdzają wymiary wyjściowe, formaty wejściowe i inicjalizację cache trackingu. Do pełnego uruchomienia wymagane są `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `REPSAPI_KEY`, dostęp do Discord API oraz instalacja zależności natywnych (`better-sqlite3`, `sharp`).
+
+
+## Community modules added
+Discord slash-command names are case-insensitive but must be lowercase, so use:
+- `/moderation_panel` — public moderation panel (admin roles / Manage Guild gate).
+- `/verify_panel channel:#channel role:@role` — publishes a public verification panel.
+- `/welcome_panel channel:#channel enabled:true` — configures per-server welcome automation.
+- `/embed title:... description:... color:...` — public embed preview with Send/Cancel.
+
+### Required Discord setup
+Enable **Server Members Intent** in the Discord Developer Portal and grant the bot:
+- View Channel, Send Messages, Embed Links
+- Manage Roles (verification; bot role must be above the granted role)
+- Moderate Members (timeouts)
+- Ban Members (ban/unban)
+
+Run `npm install`, `npm run deploy`, then `npm start`. The new settings are stored by SQLite migration v3.

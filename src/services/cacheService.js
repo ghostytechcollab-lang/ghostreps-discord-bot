@@ -8,6 +8,7 @@ class CacheService {
     this.qcCache = new Map();
     this.convertCache = new Map();
     this.immutablePhotoSets = new Map();
+    this.trackingCache = new Map();
   }
 
   makeQcKey(platform, productId) {

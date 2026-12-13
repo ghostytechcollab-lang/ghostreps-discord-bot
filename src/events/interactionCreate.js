@@ -12,9 +12,9 @@ const {
   deliverTrackingResultToUser,
   handleEstimateShippingButton,
 } = require('../services/trackingService');
-const verifyPanelCmd = require('../commands/verify_panel');
-const embedBuilderCmd = require('../commands/embed');
 const { logger } = require('../utils/logger');
+const qcBrandingCommand = require('../commands/qc_branding');
+const communityFeatures = require('../services/communityFeatures');
 
 async function handleGalleryInteraction(interaction) {
   const parts = interaction.customId.split(':');
@@ -89,6 +89,9 @@ module.exports = {
     try {
       if (interaction.isChatInputCommand()) {
         const command = client.commands.get(interaction.commandName);
+        if (['moderation_panel','verify_panel','welcome_panel'].includes(interaction.commandName) && !require('../utils/permissions').hasAdminOrManageGuild(interaction.member)) {
+          return interaction.reply({ content: 'Brak uprawnień do panelu administracyjnego.', ephemeral: true });
+        }
         if (!command) {
           return interaction.reply({
             content: 'Nieznana komenda.',
@@ -100,6 +103,7 @@ module.exports = {
       }
 
       if (interaction.isModalSubmit()) {
+        if (interaction.customId.startsWith('mod:') || interaction.customId.startsWith('verify:') || interaction.customId.startsWith('welcome:')) return communityFeatures.modalSubmit(interaction);
         if (interaction.customId.startsWith('trk_modal_submit:')) {
           if (!interaction.inGuild() || !interaction.guildId) {
             return interaction.reply({
@@ -112,20 +116,15 @@ module.exports = {
         }
         if (interaction.customId.startsWith('pnl_modal_')) {
           await handlePanelModal(interaction);
-          return;
-        }
-        if (interaction.customId.startsWith('vrf_modal:')) {
-          await verifyPanelCmd.handleModal(interaction);
-          return;
-        }
-        if (interaction.customId.startsWith('emb_m_')) {
-          await embedBuilderCmd.handleModal(interaction);
-          return;
         }
         return;
       }
 
       if (interaction.isMessageComponent()) {
+        if (interaction.customId.startsWith('mod:') || interaction.customId.startsWith('verify:') || interaction.customId.startsWith('welcome:') || interaction.customId.startsWith('embed:')) return communityFeatures.component(interaction);
+        if (interaction.customId.startsWith('qcbrand_')) {
+          return qcBrandingCommand.handleComponent(interaction);
+        }
         if (interaction.customId.startsWith('trk_open_modal:')) {
           if (!interaction.inGuild() || !interaction.guildId) {
             return interaction.reply({
@@ -146,14 +145,6 @@ module.exports = {
         }
         if (interaction.customId.startsWith('qc_gallery_')) {
           await handleGalleryInteraction(interaction);
-          return;
-        }
-        if (interaction.customId.startsWith('vrf_open:')) {
-          await verifyPanelCmd.handleButton(interaction);
-          return;
-        }
-        if (interaction.customId.startsWith('emb_b_')) {
-          await embedBuilderCmd.handleComponent(interaction);
           return;
         }
       }

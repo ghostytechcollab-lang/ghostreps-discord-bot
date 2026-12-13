@@ -337,21 +337,21 @@ async function openPanelCommand(interaction) {
   if (!interaction.inGuild() || !interaction.guildId) {
     return interaction.reply({
       content: 'Komenda `/panel` dziala wylacznie na serwerach Discord.',
-      flags: MessageFlags.Ephemeral,
-    });
+      });
   }
 
   if (!hasAdminOrManageGuild(interaction.member)) {
     return interaction.reply({
-      content: 'Wymagane uprawnienie **Zarzadzanie serwerem** (Manage Server) lub **Administrator**.',
-      flags: MessageFlags.Ephemeral,
-    });
+      content: 'Dostęp mają wyłącznie role administracyjne Repscore.eu skonfigurowane w bocie.',
+      });
   }
 
   const session = createPanelSession(interaction.guildId, interaction.user.id);
   const payload = renderPanelHome(interaction.guildId, session.sessionId);
 
-  return interaction.reply(payload);
+  return interaction.reply({
+    ...payload,
+  });
 }
 
 function authorizePanelInteraction(interaction, sessionId) {
