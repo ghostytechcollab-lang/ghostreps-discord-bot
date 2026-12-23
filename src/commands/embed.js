@@ -1,4 +1,0 @@
-'use strict';
-const {SlashCommandBuilder}=require('discord.js');
-const features=require('../services/communityFeatures');
-module.exports={data:new SlashCommandBuilder().setName('embed').setDescription('Create and publish a branded embed').addStringOption(o=>o.setName('title').setDescription('Embed title').setMaxLength(256).setRequired(true)).addStringOption(o=>o.setName('description').setDescription('Embed description').setMaxLength(4000).setRequired(true)).addStringOption(o=>o.setName('color').setDescription('HEX color').addChoices({name:'Black',value:'#09090B'},{name:'Red',value:'#E53935'},{name:'Green',value:'#43A047'},{name:'Blue',value:'#1E88E5'},{name:'Purple',value:'#8E24AA'},{name:'Yellow',value:'#FDD835'})),execute:features.executeCommand};
